@@ -5,7 +5,7 @@ import Link from "next/link";
 import { SegmentedDisplay } from "@/components/home/blocks";
 import { BobbyIcon } from "@/components/bobby-icon";
 import { CornerLink, Lamp, Marker, PanelButton, PanelCard, PanelLabel, PanelTitle, SegMeter, type LampState, type MarkerTone } from "@/components/panel";
-import type { Meter, PlanBandView, Suggestion } from "@/lib/home-v3";
+import type { Suggestion } from "@/lib/home-v3";
 import type { AttentionItem } from "@/shared/lib/homeClimate";
 
 /**
@@ -15,44 +15,6 @@ import type { AttentionItem } from "@/shared/lib/homeClimate";
  */
 
 const sentence = "text-[15px] leading-[21px] text-text";
-
-function MeterBlock({ m, room }: { m: Meter; room: boolean }) {
-  const tone: MarkerTone = m.mark === "limit" || m.mark === "out" ? "out" : "plain";
-  return (
-    <div className="flex min-w-0 flex-col gap-1.5">
-      <PanelLabel>{m.label}</PanelLabel>
-      {m.seg ? <SegMeter filled={m.seg.used} total={m.seg.total} /> : room ? <span aria-hidden className="h-[22px]" /> : null}
-      <Marker tone={tone}>{m.value}</Marker>
-    </div>
-  );
-}
-
-/** "SEU PLANO" (F1–F6 no painel): os três medidores segmentados; a recomendação só com motivo real. */
-export function PlanPanel({ name, view, link, planHref, wide = false }: { name: string; view: PlanBandView; link: { label: string; href: string }; planHref: string; wide?: boolean }) {
-  const meters = <div className="flex flex-wrap gap-x-6 gap-y-3">{view.meters.map(m => <MeterBlock key={m.label} m={m} room={view.meters.some(x => !!x.seg)} />)}</div>;
-  return (
-    <PanelCard label="Seu plano">
-      {wide ? (
-        <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:gap-10">
-          <div className="flex items-center gap-2.5 lg:min-w-[260px]"><h2 className="font-label text-lg leading-6 text-display uppercase">Seu plano</h2><Marker>{name}</Marker></div>
-          <div className="flex-1">{meters}</div>
-          <CornerLink href={link.href}>{link.label}</CornerLink>
-        </div>
-      ) : <>
-        <PanelTitle right={<CornerLink href={link.href}>{link.label}</CornerLink>}>SEU PLANO <span className="ml-1 align-middle"><Marker>{name}</Marker></span></PanelTitle>
-        {meters}
-      </>}
-      {view.near && <p className={sentence}>{view.near}</p>}
-      {view.offer && (
-        <div className="flex flex-col gap-2.5 border-t border-stroke pt-3">
-          <Marker tone="live">Recomendado para você</Marker>
-          <p className={sentence}>{view.offer.text}</p>
-          <div className="flex"><PanelButton label={view.offer.button} href={planHref} /></div>
-        </div>
-      )}
-    </PanelCard>
-  );
-}
 
 /** "PRECISA DE ATENÇÃO" com a lâmpada e a contagem no mostrador; some sem item. */
 export function AttentionPanel({ items, total, hrefOf, wide = false }: { items: AttentionItem[]; total: number; hrefOf: (i: AttentionItem) => string | null; wide?: boolean }) {

@@ -63,11 +63,15 @@ export function SegmentedDisplay({ value, unit, size = "large", label, spoken: s
 }
 
 /** H1 "Olá, Pietro · Ter, 27 de outubro" e o chip do ambiente quando há mais de um (W1: Bold 28 no desktop). */
-export function HomeGreeting({ name, date, grow, onPickGrow }: { name: string | null; date: string; grow?: string | null; onPickGrow?: () => void }) {
+export function HomeGreeting({ name, date, grow, onPickGrow, tag }: { name: string | null; date: string; grow?: string | null; onPickGrow?: () => void; tag?: ReactNode }) {
   return (
     <div className="flex items-center gap-2 pt-1">
       <div className="min-w-0 flex-1">
-        <h1 className="truncate text-2xl leading-[30px] font-bold text-text-primary md:text-[28px] md:leading-9">{name ? `Olá, ${name}` : "Olá"}</h1>
+        {/* Item 29 (T3c): o nome corta com "…" numa linha só; a tag do plano nunca quebra nem encolhe. */}
+        <div className="flex min-w-0 items-center gap-2.5">
+          <h1 className="min-w-0 truncate text-2xl leading-[30px] font-bold text-text-primary md:text-[28px] md:leading-9">{name ? `Olá, ${name}` : "Olá"}</h1>
+          {tag}
+        </div>
         <p className="text-sm leading-[18px] text-text-secondary">{date}</p>
       </div>
       {!!grow && onPickGrow && (

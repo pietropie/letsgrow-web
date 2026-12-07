@@ -3,7 +3,8 @@
 import { useQueries, useQuery } from "@tanstack/react-query";
 import { useState, useSyncExternalStore } from "react";
 import { ClimateCard, HomeGreeting, SkeletonCard } from "@/components/home/blocks";
-import { AttentionPanel, BobbyPanel, EmptyPlantsPanel, EnvPanel, PlanPanel, PlantPanel } from "@/components/home/panel-home";
+import { AttentionPanel, BobbyPanel, EmptyPlantsPanel, EnvPanel, PlantPanel } from "@/components/home/panel-home";
+import { PlanTag } from "@/components/home/plan-tag";
 import { CornerLink, PanelCard, PanelTitle } from "@/components/panel";
 import { GrowPicker, GrowPlaceFlow, type PlaceMode } from "@/components/home/place-flow";
 import { InstallBanner } from "@/components/install-banner";
@@ -11,6 +12,7 @@ import { useUsage } from "@/lib/usage-client";
 import { Button, ButtonLink, Notice, PageSubtitle, PageTitle } from "@/components/ui";
 import { usePlanConfigs } from "@/lib/account";
 import { conversationsLine, exhaustedNotice, homeSuggestions, planBandView, type BriefSuggestion, type SummaryV3 } from "@/lib/home-v3";
+import { planTagView } from "@/lib/plan-tag";
 import { normalizePlan } from "@/lib/plans";
 import { growPanelProps, plantPanelProps } from "@/lib/panel-props";
 import { useRecommendation } from "@/lib/recommendation-client";
@@ -32,7 +34,8 @@ type DiaryPhotoEntry = { id: string; event_date: string; photo_urls: string[] };
 
 /**
  * Início v3 (UX item 20; Figma N1–N4, faixa F1–F6, desktop W30 2407:21595), sobre o Início 2026 (H1–H9, W1–W5).
- * Celular: saudação, Seu plano, Precisa de atenção, plantas, Bobby, clima e ambiente. A partir de 768: a faixa do plano
+ * Item 29: o plano é a tag ao lado do "Olá" (o cartão "Seu plano" ficou só na Conta).
+ * Celular: saudação, Precisa de atenção, plantas, Bobby, clima e ambiente. A partir de 768: a faixa do plano
  * larga; plantas em grade de 2 e atenção à esquerda, o Bobby à direita; clima e ambiente embaixo, lado a lado.
  * O plano e a oferta vêm de GET /billing/recommendation; o aviso de uso não entra mais em "Precisa de atenção".
  */
@@ -79,12 +82,14 @@ export default function HomePage() {
   });
 
   const name = me.data?.full_name?.trim().split(/\s+/)[0] ?? null;
-  const greeting = <HomeGreeting name={name} date={today} grow={activeGrows.length > 1 ? grow?.name : null} onPickGrow={() => setPicker(true)} />;
 
-  // Faixa "Seu plano" (F1–F6): só com a recomendação e os planos carregados; nada inventado enquanto isso.
+  // Item 29: o cartão "Seu plano" saiu do Início (fica na Conta); no lugar, a tag ao lado do "Olá" com os mesmos números
+  // (recomendação e GET /usage). Só com tudo carregado; nada inventado enquanto isso. A oferta de plano não entra.
   const labelOf = (key: string | null | undefined) => key ? planConfigs.data?.find(p => p.plan_key === normalizePlan(key))?.label ?? null : null;
   const planName = rec ? labelOf(rec.current_plan) : null;
   const band = rec && planName ? planBandView(rec, usage, labelOf(rec.plan_key)) : null;
+  const planTag = band && planName ? <PlanTag view={planTagView(planName, normalizePlan(rec!.current_plan), band)} usageHref={routes.credits()} /> : null;
+  const greeting = <HomeGreeting name={name} date={today} grow={activeGrows.length > 1 ? grow?.name : null} onPickGrow={() => setPicker(true)} tag={planTag} />;
   const left = conversationsLine(usage);
   const unlimitedBobby = usage?.mode === "unlimited";
   const footer = `O resumo é gerado uma vez por dia e não gasta conversas.${unlimitedBobby ? "" : " Cada pergunta enviada gasta uma."}`;
@@ -93,8 +98,7 @@ export default function HomePage() {
   if (!grows.isPending && !grows.isError && !activeGrows.length && plants.isSuccess && !plants.data.length) {
     return (
       <div className="flex max-w-[600px] flex-col gap-4">
-        <div><PageTitle>No seu tempo.</PageTitle><PageSubtitle>Você ainda não precisa cadastrar nada.</PageSubtitle></div>
-        {band && <PlanPanel name={planName!} view={{ ...band, offer: null }} link={{ label: "Ver planos", href: routes.plans() }} planHref={routes.plans()} />}
+        <div><div className="flex min-w-0 items-center gap-2.5"><PageTitle>No seu tempo.</PageTitle>{planTag}</div><PageSubtitle>Você ainda não precisa cadastrar nada.</PageSubtitle></div>
         <EmptyPlantsPanel plansHref={rec?.plan_key ? routes.plans() : null} addHref={routes.newGrow()!} />
         <BobbyPanel title="Olá, eu sou o Bobby" body="Posso explicar como o LetsGrow funciona e quais informações você controla."
           marker="Atalhos para a ajuda · não gastam conversas" suggestionsTitle="Para começar"
@@ -191,7 +195,6 @@ export default function HomePage() {
       {greeting}
       <InstallBanner />
       <div className="flex flex-col gap-[14px] lg:grid lg:grid-cols-3 lg:gap-5">
-        {band && <div className="order-1 lg:col-span-3 lg:order-none"><PlanPanel wide name={planName!} view={band} link={{ label: "Uso e plano", href: routes.credits() }} planHref={routes.plans()} /></div>}
         {attention.total > 0 && <div className="order-2 lg:col-span-3 lg:order-none"><AttentionPanel wide items={attention.items} total={attention.total} hrefOf={attentionHref} /></div>}
         {growPlants.length ? growPlants.map((plant, i) => (
           <div key={plant.id} className="order-3 grid min-w-0 lg:order-none">
