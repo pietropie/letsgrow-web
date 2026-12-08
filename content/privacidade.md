@@ -1,4 +1,4 @@
-**Última atualização:** 16/11/2026
+**Última atualização:** 07/12/2026
 
 Esta Política explica como o **LetsGrow** (app Android e serviços em letsgrowapp.com.br) trata os seus dados pessoais, conforme a Lei Geral de Proteção de Dados (Lei 13.709/2018, "LGPD").
 
@@ -25,6 +25,11 @@ O LetsGrow é um diário e assistente de cultivo de plantas, **somente para maio
 | Token de notificação do aparelho | Se você permitir notificações | Enviar avisos do app |
 | Data do último acesso e contagem de uso do Bobby | Ao usar o app | Aplicar os limites do plano e manter a segurança da conta |
 
+**Hub e sensores.** O Hub é o aparelho opcional do LetsGrow que recebe as leituras dos sensores e liga e desliga equipamentos do ambiente.
+- **Bluetooth e localização:** o app usa o Bluetooth só para encontrar e configurar o Hub. No Android 11 ou anterior, o sistema exige a permissão de localização precisa para buscar aparelhos Bluetooth; o app usa essa permissão só para essa busca e não registra a sua localização.
+- **Wi-Fi:** o nome e a senha da rede Wi-Fi vão direto do celular para o Hub, por Bluetooth. O LetsGrow não guarda esses dados.
+- **Dados coletados:** as leituras dos sensores (temperatura, umidade, luz, umidade do substrato e PPM/EC da solução) e os estados e comandos dos relés ficam ligados ao seu ambiente e são apagados junto com a conta.
+
 Não usamos dados para publicidade, não usamos ID de publicidade, não vendemos dados e não criamos perfil público. Os seus registros não são mostrados a outros usuários.
 
 ## 4. Inteligência artificial (Bobby)
@@ -49,7 +54,7 @@ Alguns desses fornecedores podem tratar dados fora do Brasil, com as garantias d
 
 ## 6. Bases legais (LGPD, art. 7º)
 - **Execução do contrato:** conta, diário, Bobby e compras.
-- **Consentimento:** localização, fotos e notificações. Você pode retirar o consentimento nas configurações do aparelho ou do app.
+- **Consentimento:** localização, Bluetooth, fotos e notificações. Você pode retirar o consentimento nas configurações do aparelho ou do app.
 - **Legítimo interesse:** segurança, prevenção de fraude e melhoria do serviço.
 - **Obrigação legal:** registros fiscais de compras.
 
@@ -64,7 +69,7 @@ Você pode, a qualquer momento:
 - **acessar e corrigir** seus dados no app;
 - **pedir uma cópia** dos seus dados em Perfil › Privacidade e dados › Solicitar cópia dos meus dados. Você recebe um arquivo JSON com registros, fotos e conversas;
 - **apagar** conversas e a memória do Bobby;
-- **excluir a sua conta** em Perfil › Privacidade e dados › Excluir minha conta. Há um prazo de 7 dias para desistir; depois disso, a conta e todo o conteúdo associado (ambientes, plantas, registros, fotos, conversas e memória do Bobby) são apagados;
+- **excluir a sua conta** em Perfil › Privacidade e dados › Excluir minha conta. Há um prazo de 7 dias para desistir; depois disso, a conta e todo o conteúdo associado (ambientes, plantas, registros, fotos, leituras dos sensores, histórico dos relés, conversas e memória do Bobby) são apagados;
 - excluir sem o app em https://app.letsgrowapp.com.br/excluir-conta ou pelo e-mail privacidade@letsgrowapp.com.br, enviado do e-mail da conta;
 - pedir informações sobre o tratamento, se opor a ele ou reclamar à ANPD.
 
