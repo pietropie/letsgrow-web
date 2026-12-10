@@ -120,3 +120,15 @@ test('times and range text', () => {
   assert.equal(s.rangeText(s.KIND.light.metrics[0]), 'faixa 25 000–50 000 lx')
   assert.equal(s.rangeText(s.KIND.ph.metrics[0]), 'faixa 5,8–6,5')
 })
+
+test('gauge M: 3 cells, unit as a cell, the exact value in the caption', () => {
+  const m = o => ({ key: 'temp_air', label: 'Temperatura', unit: '°C', decimals: 1, value: 25.4, computed: false, note: null, state: 'ok', range: { min: 20, max: 28 }, outSince: null, ...o })
+  assert.deepEqual(s.gaugeOf(m()), { value: 25, unit: '°', decimals: 0, caption: '25,4 °C', tone: 'plain' })
+  assert.deepEqual(s.gaugeOf(m({ key: 'humidity_air', unit: '%', decimals: 0, value: 63, state: 'near' })), { value: 63, unit: '%', decimals: 0, caption: 'Perto do limite', tone: 'out' })
+  assert.deepEqual(s.gaugeOf(m({ key: 'lux', unit: 'lx', decimals: 0, value: 32400 })), { value: 32, unit: 'K', decimals: 0, caption: '32 400 lx', tone: 'plain' })
+  assert.equal(s.gaugeOf(m({ key: 'lux', unit: 'lx', decimals: 0, value: 32400 }), { lightOff: true }).caption, 'Luz apagada')
+  assert.deepEqual(s.gaugeOf(m({ key: 'vpd_kpa', unit: 'kPa', decimals: 1, value: 1.23, computed: true, state: 'none', range: null })), { value: 1.2, unit: '', decimals: 1, caption: 'Calculado', tone: 'plain' })
+  assert.deepEqual(s.gaugeOf(m({ key: 'ppm', unit: 'ppm', decimals: 0, value: 820, computed: true })), { value: 820, unit: '', decimals: 0, caption: 'Na faixa', tone: 'plain' })
+  assert.deepEqual(s.gaugeOf(m({ value: null })), { value: null, unit: '°', decimals: 0, caption: 'Sem leitura', tone: 'plain' })
+  assert.equal(s.gaugeOf(m({ value: 25 })).caption, 'Na faixa')
+})

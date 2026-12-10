@@ -1,10 +1,8 @@
 "use client";
 
-/* eslint-disable @next/next/no-img-element */
 import Link from "next/link";
-import { CardFooter, CardTitle, LgButton, LgCard, Tag } from "@/components/lg";
-import { Digits, SensorPhoto } from "@/components/sensors/cards";
-import { RANGE_TEXT, ago, compact, screenTiles, type SensorScreen } from "@/lib/sensor-cards";
+import { CardFooter, CardTitle, GaugeM, LgButton, LgCard, Tag } from "@/components/lg";
+import { ago, gaugeOf, screenTiles, type SensorScreen } from "@/lib/sensor-cards";
 import { routes } from "@/lib/routes";
 import { useNow } from "@/lib/sensors";
 import type { GrowResponse } from "@/shared/types/api";
@@ -21,20 +19,17 @@ export function SensorsBlock({ grow, screen }: { grow: GrowResponse; screen: Sen
   if (!hub) return (
     <LgCard label="Sensores" className="!h-auto">
       <CardTitle right={<Tag>Sem Hub</Tag>}>Sensores</CardTitle>
-      <div className="flex items-center gap-3">
-        <SensorPhoto icon="sensor-hub" />
-        <p className="flex-1 text-[15px] leading-[21px] text-text">Com um Hub, a temperatura, a umidade, a luz, o solo e a solução chegam sozinhos, sem você anotar.</p>
-      </div>
-      {grow.status !== "abandoned" && <CardFooter><LgButton label="Adicionar Hub" href={routes.growAddHub(grow.id)} /></CardFooter>}
-      <p className="text-sm leading-5 text-text-secondary">Leva uns 3 minutos pelo Bluetooth. Enquanto isso, as leituras manuais continuam valendo.</p>
+      <p className="type-text text-text">Com um Hub, a temperatura, a umidade, a luz, o solo e a solução chegam sozinhos, sem você anotar.</p>
+      <p className="type-text text-text-secondary">Leva uns 3 minutos pelo Bluetooth. Enquanto isso, as leituras manuais continuam valendo.</p>
+      {grow.status !== "abandoned" && <CardFooter><LgButton kind="secondary" label="Registrar" href={routes.growReading(grow.id)} /><LgButton label="Adicionar Hub" href={routes.growAddHub(grow.id)} /></CardFooter>}
     </LgCard>
   );
 
   if (!hub.online) return (
     <LgCard label="Sensores" className="!h-auto">
       <CardTitle right={<Tag tone="out">Hub offline{hub.lastAt ? ` · ${ago(hub.lastAt, now)}` : ""}</Tag>}>Sensores</CardTitle>
-      <p className="text-[15px] leading-[21px] text-text">{hub.lastAt ? `As leituras mostradas são as últimas que chegaram, ${ago(hub.lastAt, now)}.` : "O Hub ainda não mandou leituras."} Confira se ele está na tomada e se o Wi-Fi funciona.</p>
-      <CardFooter><LgButton kind="secondary" label="Ver sensores" href={sensorsHref} /></CardFooter>
+      <p className="type-text text-text">{hub.lastAt ? `As leituras mostradas são as últimas que chegaram, ${ago(hub.lastAt, now)}.` : "O Hub ainda não mandou leituras."} Confira se ele está na tomada e se o Wi-Fi funciona.</p>
+      <CardFooter><LgButton kind="secondary" label="Registrar" href={routes.growReading(grow.id)} /><LgButton label="Ver sensores" href={sensorsHref} /></CardFooter>
     </LgCard>
   );
 
@@ -43,16 +38,15 @@ export function SensorsBlock({ grow, screen }: { grow: GrowResponse; screen: Sen
     <LgCard label="Sensores" className="!h-auto">
       <CardTitle right={<Tag tone="live">Hub online{hub.lastAt ? ` · ${ago(hub.lastAt, now)}` : ""}</Tag>}>Sensores</CardTitle>
       {!tiles.length ? (
-        <p className="text-[15px] leading-[21px] text-text">O Hub está online, mas ainda não chegou leitura. A primeira chega em até 5 minutos.</p>
+        <p className="type-text text-text">O Hub está online, mas ainda não chegou leitura. A primeira chega em até 5 minutos.</p>
       ) : (
-        <div className="grid grid-cols-2 gap-2">
+        // Item 30 · lote 3: as leituras do painel também são mostradores M; tocar abre o cartão do sensor.
+        <div className="flex flex-wrap gap-3">
           {tiles.map(t => {
-            const c = compact(t.value, t.unit);
+            const g = gaugeOf({ key: t.key.split(":").pop()!, label: t.label, unit: t.unit, decimals: t.decimals, value: t.value, computed: t.computed, note: null, state: t.state, range: null, outSince: null });
             return (
-              <Link key={t.key} href={`${sensorsHref}#sensor-${t.deviceId}`} aria-label={`${t.label}: abrir o sensor`} className="flex min-w-0 flex-col gap-1.5 rounded-xl border border-stroke p-2.5 hover:bg-surface-high">
-                <span className="flex min-w-0 items-center gap-1.5"><img src={`/figma/${t.icon}.svg`} alt="" className="size-5 shrink-0" /><span className="type-label truncate text-display">{t.label}</span></span>
-                <Digits value={c.value} suffix={c.prefix} decimals={c.prefix ? 0 : t.decimals} unit={t.unit} size="small" label={t.label} />
-                {t.state !== "none" ? <Tag tone={t.state === "ok" ? "plain" : "out"}>{RANGE_TEXT[t.state]}</Tag> : t.computed ? <Tag>Calculado</Tag> : null}
+              <Link key={t.key} href={`${sensorsHref}#sensor-${t.deviceId}`} aria-label={`${t.label}: abrir o sensor`} className="rounded-lg hover:bg-surface-high">
+                <GaugeM label={t.label} value={g.value} unit={g.unit} decimals={g.decimals} caption={g.caption} tone={g.tone} />
               </Link>
             );
           })}
@@ -62,7 +56,7 @@ export function SensorsBlock({ grow, screen }: { grow: GrowResponse; screen: Sen
         <Tag>{hub.satellites} {hub.satellites === 1 ? "satélite" : "satélites"}</Tag>
         {screen.outOfRange > 0 && <Tag tone="out">{screen.outOfRange} fora da faixa</Tag>}
       </div>
-      <CardFooter><LgButton kind="secondary" label="Ver sensores" href={sensorsHref} /></CardFooter>
+      <CardFooter><LgButton kind="secondary" label="Registrar" href={routes.growReading(grow.id)} /><LgButton label="Ver sensores" href={sensorsHref} /></CardFooter>
     </LgCard>
   );
 }

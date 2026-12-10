@@ -47,7 +47,7 @@ export function LoginForm({ next }: { next: string }) {
         <div className="flex justify-end"><SmallLink href="/esqueci-a-senha">Esqueci minha senha</SmallLink></div>
         <EntryButton type="submit" label={loading ? "Entrando…" : "Entrar"} busy={loading} />
         <div className="h-px bg-stroke" />
-        <span className="font-label text-xs leading-4 text-display uppercase">Ainda não tem conta?</span>
+        <span className="type-label text-display">Ainda não tem conta?</span>
         <EntryButton kind="clear" label="Criar uma conta" href="/criar-conta" />
         {/* Quem criou a conta com o Google no app ainda não tem senha: "Esqueci minha senha" cria uma. */}
         <p className="text-sm leading-5 text-text-secondary">Criou a conta com o Google no app? Use “Esqueci minha senha” com o mesmo e-mail para definir uma senha.</p>

@@ -98,14 +98,15 @@ export type ClimateCardProps = {
   /** Slot direito: o local e a hora do clima ("CAMPINAS-SP · 09:37"); o antigo rodapé "Lá fora: atualizado às…" saiu. */
   placeTag: string | null;
   weather: { t: number; rh: number | null; condition: string; range: string | null } | null;
-  inside: { t: number | null; rh: number | null; tag: string | null };
-  compare: string[];
   tip: string | null;
   onLocate: () => void; onSearch: () => void; onChangePlace: () => void; onRetry: () => void;
-  readingHref: string | null; bobbyHref: string | null;
+  bobbyHref: string | null;
 };
 
-/** CLIMA AGORA: lá fora e dentro em mostradores M; "TROCAR LOCAL ›" e "BOBBY →" no rodapé. */
+/**
+ * CLIMA AGORA: só o clima lá fora, em mostradores M; o local e a hora no slot; "TROCAR LOCAL ›" e "BOBBY →" no rodapé.
+ * O bloco "DENTRO · <ambiente>" saiu (decisão do usuário): as leituras de dentro ficam no cartão do ambiente.
+ */
 export function ClimateCardStd(p: ClimateCardProps) {
   const title = p.outdoor ? "Clima agora · no local" : "Clima agora";
   if (p.state === "loading") return <LgCard label="Clima agora"><CardTitle>{title}</CardTitle><p className="type-text text-text-secondary">Carregando…</p></LgCard>;
@@ -120,29 +121,11 @@ export function ClimateCardStd(p: ClimateCardProps) {
       </CardFooter>
     </LgCard>
   );
-  const hasInside = p.inside.t != null || p.inside.rh != null;
-  const inside = !p.outdoor && (
-    <>
-      <SectionLabel>Dentro · {p.growName}</SectionLabel>
-      {hasInside ? (
-        <GaugeRow>
-          <GaugeM label="Temperatura" value={p.inside.t == null ? null : Math.round(p.inside.t)} unit="°" caption={p.inside.tag} />
-          <GaugeM label="Umidade" value={p.inside.rh == null ? null : Math.round(p.inside.rh)} unit="%" caption={p.inside.tag} />
-        </GaugeRow>
-      ) : (
-        <div className="flex flex-wrap items-center gap-3">
-          <p className="type-text text-text">Sem leitura de temperatura e umidade.</p>
-          <TitleAction href={p.readingHref}>Registrar leitura</TitleAction>
-        </div>
-      )}
-    </>
-  );
   if (p.state !== "ok" || !p.weather) return (
     <LgCard label="Clima agora">
       <CardTitle right={p.placeTag ? <Tag>{p.placeTag}</Tag> : undefined}>{title}</CardTitle>
       <p className="type-strong text-text-primary">Não foi possível obter o clima agora.</p>
       <p className="type-text text-text-secondary">O serviço de clima não respondeu. Tentamos de novo em alguns minutos.</p>
-      {inside}
       <CardFooter>
         <LgButton kind="secondary" label="Trocar local" onClick={p.onChangePlace} />
         <LgButton label="Tentar de novo" onClick={p.onRetry} />
@@ -158,8 +141,6 @@ export function ClimateCardStd(p: ClimateCardProps) {
         <GaugeM label="Temperatura" value={w.t} unit="°" caption={w.range} />
         {w.rh != null && <GaugeM label="Umidade" value={w.rh} unit="%" caption={w.condition} />}
       </GaugeRow>
-      {inside}
-      {!!p.compare.length && <div className="flex flex-wrap gap-1.5">{p.compare.map(c => <Tag key={c}>{c}</Tag>)}</div>}
       {p.tip && <p className="type-text text-text">{p.tip}</p>}
       <CardFooter>
         <LgButton kind="secondary" label="Trocar local" onClick={p.onChangePlace} />

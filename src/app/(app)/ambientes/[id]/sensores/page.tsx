@@ -2,7 +2,7 @@
 
 import { useParams } from "next/navigation";
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
-import { Lamp, Marker, PanelButton, PanelLabel } from "@/components/panel";
+import { CardTitle as StdTitle, LgButton, LgCard, PageHeading, Tag } from "@/components/lg";
 import { scheduleFacts } from "@/components/relays/grow-relays";
 import { HubCard, SensorCard } from "@/components/sensors/cards";
 import { SidePanel } from "@/components/side-panel";
@@ -48,54 +48,79 @@ export default function SensorsPage() {
   const now = useNow();
   const plantOptions = plants.map(p => ({ value: p.id, label: plantDisplayName(p) }));
 
+  const [filter, setFilter] = useState<"all" | "out">("all");
+  const historyHref = routes.growHistory(id);
+  const rangeHref = routes.growEdit(id);
+
+  // W36 (item 30 · lote 3): o Hub com "RELÉS ›" e "GERENCIAR SENSORES →"; sem a rota dos relés, só o principal.
   const hubCard = hub && (
-    <HubCard hub={hub} now={now}>
-      <div className="flex flex-col gap-2.5">
-        <PanelButton kind="clear" label={pending.length ? `Gerenciar sensores · ${pending.length} novo${pending.length > 1 ? "s" : ""}` : "Gerenciar sensores"} onClick={() => setManage(true)} />
-        {relays.available && <PanelButton kind="clear" label="Relés do Hub" href={routes.growRelays(id)} />}
-      </div>
-    </HubCard>
+    <HubCard hub={hub} now={now} footer={<>
+      {relays.available && <LgButton kind="secondary" label="Relés" href={routes.growRelays(id)} />}
+      <LgButton label={pending.length ? `Gerenciar · ${pending.length} novo${pending.length > 1 ? "s" : ""}` : "Gerenciar sensores"} onClick={() => setManage(true)} />
+    </>} />
+  );
+  const cards = screen?.cards ?? [];
+  const outCount = cards.filter(c => c.worst === "out").length;
+  const shown = filter === "out" ? cards.filter(c => c.worst === "out") : cards;
+  const satellitesCard = hub && (
+    <LgCard label="Satélites">
+      <StdTitle right={<Tag>{hub.satellites} {hub.satellites === 1 ? "satélite" : "satélites"}</Tag>}>Satélites</StdTitle>
+      {cards.length > 1 && (
+        <div role="radiogroup" aria-label="Filtrar sensores" className="flex flex-wrap gap-1.5">
+          {([["all", `Todos · ${cards.length}`], ["out", `Fora da faixa · ${outCount}`]] as const).map(([k, label]) => (
+            <button key={k} type="button" role="radio" aria-checked={filter === k} onClick={() => setFilter(k)}
+              className={`type-label min-h-8 rounded-[2px] px-1.5 cursor-pointer ${filter === k ? "bg-display text-surface" : "bg-bg text-display hover:bg-surface-high"}`}>{label}</button>
+          ))}
+        </div>
+      )}
+      <p className="type-text text-text">Leituras automáticas do Hub e dos satélites deste ambiente.</p>
+      <SatelliteSearch growId={id} devices={all} />
+    </LgCard>
   );
 
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-col gap-2">
         <BackLink fallback={routes.growPanel(id) ?? routes.grows()} />
-        <div className="flex flex-wrap items-center gap-3">
-          <h1 className="font-label min-w-0 flex-1 text-[28px] leading-9 text-text-primary">Sensores</h1>
-          {!!screen?.cards.length && <Marker>Atualiza sozinho</Marker>}
-        </div>
-        <p className="text-base leading-6 text-text">{grow ? `Leituras automáticas do Hub e dos satélites de ${grow.name}.` : "Leituras automáticas do Hub e dos satélites deste ambiente."}</p>
+        <PageHeading right={!!cards.length && <Tag>Atualiza sozinho</Tag>}>Sensores</PageHeading>
+        {grow && <p className="type-text text-text">Leituras automáticas do Hub e dos satélites de {grow.name}.</p>}
       </div>
-      {data.pending ? <Spinner /> : data.error || !screen ? <Button secondary label="Não foi possível carregar. Tentar novamente" onClick={data.refetch} /> : !hub && !screen.cards.length ? (
-        <div className="flex max-w-[600px] flex-col gap-4">
-          <section className="flex flex-col gap-3 rounded-2xl border border-stroke bg-surface p-3.5" aria-label="Sensores">
-            <div className="flex items-center gap-2.5"><Lamp state="none" /><h2 className="font-label flex-1 text-lg leading-6 text-display uppercase">Sensores</h2><Marker>Sem Hub</Marker></div>
-            <p className="text-[15px] leading-[21px] text-text">Com um Hub, a temperatura, a umidade, a luz, o solo e a solução chegam sozinhos, sem você anotar.</p>
+      {data.pending ? <Spinner /> : data.error || !screen ? <Button secondary label="Não foi possível carregar. Tentar novamente" onClick={data.refetch} /> : !hub && !cards.length ? (
+        <div className="flex max-w-[600px] flex-col gap-3">
+          <LgCard label="Sensores">
+            <StdTitle right={<Tag>Sem Hub</Tag>}>Sensores</StdTitle>
+            <p className="type-text text-text">Com um Hub, a temperatura, a umidade, a luz, o solo e a solução chegam sozinhos, sem você anotar.</p>
             <SatelliteSearch growId={id} devices={all} />
-            <p className="text-sm leading-5 text-text-secondary">Leva uns 3 minutos pelo Bluetooth. Enquanto isso, as leituras manuais continuam valendo.</p>
-          </section>
+            <p className="type-text text-text-secondary">Leva uns 3 minutos pelo Bluetooth. Enquanto isso, as leituras manuais continuam valendo.</p>
+          </LgCard>
           {!!pending.length && <PendingList pending={pending} onPair={setPairing} />}
         </div>
       ) : (
-        <div className="gap-5 md:columns-2 xl:columns-3 [&>*]:mb-4 [&>*]:break-inside-avoid">
-          {hubCard}
-          {screen.cards.map(c => <SensorCard key={c.id} card={c} now={now} lightOn={screen.lightOn ?? light.lit} lightWindow={light.window} />)}
-          {!!pending.length && <PendingList pending={pending} onPair={setPairing} />}
-          <div><SatelliteSearch growId={id} devices={all} /></div>
+        // W36: grade de 2 colunas — o Hub e os satélites no topo, depois um cartão por medida, com a mesma altura por linha.
+        <div className="@container">
+          <div className="grid gap-3 @min-[740px]:grid-cols-2 @min-[740px]:gap-6">
+            {hubCard && <div className="grid min-w-0">{hubCard}</div>}
+            {satellitesCard && <div className="grid min-w-0">{satellitesCard}</div>}
+            {!!pending.length && <div className="grid min-w-0"><PendingList pending={pending} onPair={setPairing} /></div>}
+            {shown.map(c => (
+              <div key={c.id} id={`sensor-${c.deviceId}`} className="grid min-w-0 scroll-mt-4">
+                <SensorCard card={c} now={now} lightOn={screen.lightOn ?? light.lit} lightWindow={light.window} historyHref={historyHref} rangeHref={rangeHref} />
+              </div>
+            ))}
+            {!shown.length && filter === "out" && <p className="type-text text-text">Nenhum sensor fora da faixa agora.</p>}
+          </div>
           <FormError message={error} />
         </div>
       )}
 
       <SidePanel open={manage} onClose={() => setManage(false)} title="Gerenciar sensores" subtitle={grow?.name}>
         {!!pending.length && <PendingList pending={pending} onPair={d => { setManage(false); setPairing(d); }} />}
-        <PanelLabel>Conectados · {paired.length}</PanelLabel>
+        <p className="type-label text-display">Conectados · {paired.length}</p>
         {paired.map(d => (
           <div key={d.id} className="flex items-center gap-3 rounded-xl border border-stroke bg-surface p-3">
-            <Lamp state={d.is_online ? "ok" : "none"} />
-            <span className="flex min-w-0 flex-1 flex-col"><span className="truncate text-base font-semibold text-text">{d.name}</span>
-              <span className="text-xs text-text-secondary">{[MODULE[d.module_type], d.plant_id ? plantName(d.plant_id) : null, d.is_online ? "online" : `sem sinal${d.last_seen_at ? ` ${ago(d.last_seen_at, now)}` : ""}`].filter(Boolean).join(" · ")}</span></span>
-            <button type="button" onClick={() => { setError(""); setManage(false); setRemoving(d); }} className="min-h-10 rounded-lg px-2 text-sm font-semibold text-state-error hover:bg-bg cursor-pointer">Remover</button>
+            <span className="flex min-w-0 flex-1 flex-col gap-1"><span className="type-strong truncate text-text-primary">{d.name}</span>
+              <span className="type-text text-text-secondary">{[MODULE[d.module_type], d.plant_id ? plantName(d.plant_id) : null, d.is_online ? "online" : `sem sinal${d.last_seen_at ? ` ${ago(d.last_seen_at, now)}` : ""}`].filter(Boolean).join(" · ")}</span></span>
+            <button type="button" onClick={() => { setError(""); setManage(false); setRemoving(d); }} className="type-label min-h-10 rounded-lg px-2 text-state-error hover:bg-bg cursor-pointer">Remover</button>
           </div>
         ))}
       </SidePanel>
@@ -113,15 +138,15 @@ export default function SensorsPage() {
 /** Satélites que o Hub achou e ainda esperam nome e planta. */
 function PendingList({ pending, onPair }: { pending: DeviceResponse[]; onPair: (d: DeviceResponse) => void }) {
   return (
-    <section className="flex flex-col gap-2 rounded-2xl border border-stroke bg-surface p-3.5" aria-label="Novos sensores detectados">
-      <div className="flex items-center gap-2.5"><h2 className="font-label flex-1 text-lg leading-6 text-display uppercase">Novos sensores</h2><Marker tone="light">{pending.length} achado{pending.length > 1 ? "s" : ""}</Marker></div>
+    <LgCard label="Novos sensores detectados">
+      <StdTitle right={<Tag tone="action">{pending.length} achado{pending.length > 1 ? "s" : ""}</Tag>}>Novos sensores</StdTitle>
       {pending.map(d => (
         <div key={d.id} className="flex items-center gap-3">
-          <span className="flex flex-1 flex-col"><span className="text-base font-semibold text-text">{d.name || "Satélite novo"}</span><span className="text-xs text-text-secondary">{d.last_seen_at ? `achado ${ago(d.last_seen_at)}` : "achado agora"}</span></span>
-          <button type="button" onClick={() => onPair(d)} className="font-label min-h-10 rounded-lg bg-primary px-3 text-sm text-surface uppercase cursor-pointer hover:bg-primary-dark">Parear</button>
+          <span className="flex flex-1 flex-col gap-1"><span className="type-strong text-text-primary">{d.name || "Satélite novo"}</span><span className="type-text text-text-secondary">{d.last_seen_at ? `achado ${ago(d.last_seen_at)}` : "achado agora"}</span></span>
+          <div className="flex w-[140px]"><LgButton label="Parear" onClick={() => onPair(d)} /></div>
         </div>
       ))}
-    </section>
+    </LgCard>
   );
 }
 
@@ -184,27 +209,27 @@ function SatelliteSearch({ growId, devices }: { growId: string; devices: DeviceR
 
   if (!hub) return addHub ? (
     <section className="flex flex-col gap-2" aria-label="Adicionar Hub">
-      <PanelButton label="Adicionar Hub" href={addHub} />
-      <p className="text-sm leading-5 text-text">O Hub é a central dos sensores. Depois dele, os satélites são adicionados por aqui.</p>
+      <div className="flex"><LgButton label="Adicionar Hub" href={addHub} /></div>
+      <p className="type-text text-text">O Hub é a central dos sensores. Depois dele, os satélites são adicionados por aqui.</p>
     </section>
   ) : null;
 
   return (
     <section className="flex flex-col gap-2" aria-label="Adicionar satélite" aria-live="polite">
       {searching ? <>
-        <Marker tone="light">Hub procurando satélites</Marker>
-        <p className="text-sm leading-5 text-text">Ligue o satélite na tomada a até 10 metros do Hub. Quando o Hub achar, ele aparece aqui para você dar um nome e escolher a planta.</p>
-        <PanelLabel>Tempo restante · segundos</PanelLabel>
+        <Tag tone="action">Hub procurando satélites</Tag>
+        <p className="type-text text-text">Ligue o satélite na tomada a até 10 metros do Hub. Quando o Hub achar, ele aparece aqui para você dar um nome e escolher a planta.</p>
+        <p className="type-label text-display">Tempo restante · segundos</p>
         <span className="inline-flex gap-1 self-start rounded-[12px] border border-display p-1" role="timer" aria-label={`${remaining} segundos restantes`}>
           {String(remaining).padStart(2, "0").split("").map((d, i) => <span key={i} aria-hidden className="flex h-[50px] w-11 items-center justify-center rounded-lg bg-display text-[30px] font-black text-surface">{d}</span>)}
         </span>
-        <PanelButton kind="clear" label="Parar de procurar" onClick={() => setUntil(null)} />
+        <div className="flex"><LgButton kind="secondary" label="Parar de procurar" onClick={() => setUntil(null)} /></div>
       </> : <>
-        <Button label={open.isPending ? "Abrindo busca…" : "Adicionar satélite"} onClick={start} disabled={!hub.is_online} loading={open.isPending} />
-        <p className="text-sm leading-5 text-text">{hub.is_online ? "O Hub procura satélites ligados perto dele por 60 segundos." : "Ligue o Hub para adicionar satélites."}</p>
-        {result === "found" && <><Marker tone="live">Satélite encontrado</Marker><p className="text-sm leading-5 text-text">Toque em &quot;Parear&quot; em Novos sensores detectados para dar um nome e escolher a planta.</p></>}
-        {result === "timeout" && <><Marker tone="out">Nenhum satélite em 60 s</Marker><p className="text-sm leading-5 text-text">Confira se o satélite está ligado e perto do Hub e procure de novo.</p></>}
-        {result === "error" && <><Marker tone="out">Não deu para falar com o Hub</Marker><p className="text-sm leading-5 text-text">{errorText}</p></>}
+        <div className="flex"><LgButton kind="secondary" label={open.isPending ? "Abrindo busca…" : "Adicionar satélite"} onClick={start} disabled={!hub.is_online || open.isPending} /></div>
+        <p className="type-text text-text-secondary">{hub.is_online ? "O Hub procura satélites ligados perto dele por 60 segundos." : "Ligue o Hub para adicionar satélites."}</p>
+        {result === "found" && <><Tag tone="live">Satélite encontrado</Tag><p className="type-text text-text">Toque em &quot;Parear&quot; em Novos sensores detectados para dar um nome e escolher a planta.</p></>}
+        {result === "timeout" && <><Tag tone="out">Nenhum satélite em 60 s</Tag><p className="type-text text-text">Confira se o satélite está ligado e perto do Hub e procure de novo.</p></>}
+        {result === "error" && <><Tag tone="out">Não deu para falar com o Hub</Tag><p className="type-text text-text">{errorText}</p></>}
       </>}
     </section>
   );

@@ -283,6 +283,31 @@ export function outSinceText(m: ViewMetric, now = Date.now()): string | null {
   return `${m.value < m.range.min ? "Abaixo" : "Acima"} da faixa ${when.startsWith("há") || when === "agora" ? when : `desde ${when}`}.`;
 }
 
+/**
+ * Mostrador M de 3 casas (item 30 · lote 3, W36): o número arredondado nas casas, com a unidade como casa (°, %, K de
+ * mil lux) e o valor exato na legenda ("25,4 °C", "32 400 lx"). A legenda dá prioridade ao estado que importa: fora da
+ * faixa e perto do limite (rosa), calculado, luz apagada; depois o valor exato quando as casas o arredondam; senão
+ * "Na faixa".
+ */
+export type GaugeView = { value: number | null; unit: string; decimals: number; caption: string | null; tone: "plain" | "out" };
+export function gaugeOf(m: ViewMetric, opts: { lightOff?: boolean } = {}): GaugeView {
+  const sym = m.unit === "°C" ? "°" : m.unit === "%" ? "%" : "";
+  if (m.value == null) return { value: null, unit: sym, decimals: 0, caption: "Sem leitura", tone: "plain" };
+  const v = m.value;
+  const kilo = m.unit === "lx" && v >= 1000;
+  const whole = sym !== "" || kilo || m.decimals === 0;
+  const shown = kilo ? Math.round(v / 1000) : whole ? Math.round(v) : rounded(v, m.decimals);
+  const exactNum = new Intl.NumberFormat("pt-BR", { maximumFractionDigits: m.decimals }).format(rounded(v, m.decimals)).replace(/\./g, " ");
+  const exact = `${exactNum}${m.unit ? ` ${m.unit}` : ""}`;
+  const lossy = kilo || (whole && rounded(v, m.decimals) !== shown);
+  const base = { value: shown, unit: kilo ? "K" : sym, decimals: whole ? 0 : m.decimals };
+  if (m.state === "out" || m.state === "near") return { ...base, caption: RANGE_TEXT[m.state], tone: "out" };
+  if (m.computed && m.key !== "ppm") return { ...base, caption: "Calculado", tone: "plain" };
+  if (opts.lightOff && m.key === "lux") return { ...base, caption: "Luz apagada", tone: "plain" };
+  if (lossy) return { ...base, caption: exact, tone: "plain" };
+  return { ...base, caption: m.state === "ok" ? RANGE_TEXT.ok : m.computed ? "Calculado" : null, tone: "plain" };
+}
+
 /** "faixa 25 000–50 000 lx" a partir de uma faixa qualquer. */
 export function rangeLine(m: ViewMetric): string | null {
   if (!m.range) return null;

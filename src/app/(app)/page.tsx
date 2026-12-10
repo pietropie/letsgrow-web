@@ -22,12 +22,11 @@ import { useActivePlants, useBobAlerts, useDailyBrief, useGrow, useGrows, useMin
 import { routes } from "@/lib/routes";
 import { useMe } from "@/lib/session-client";
 import { phases } from "@/shared/constants/theme";
-import { attentionItems, compareClimate, greetingDate, growChoiceLine, outdoorLine, pickGrow, stamp, weatherCard, whole, type AttentionItem, type Weather } from "@/shared/lib/homeClimate";
+import { attentionItems, greetingDate, growChoiceLine, outdoorLine, pickGrow, stamp, weatherCard, whole, type AttentionItem, type Weather } from "@/shared/lib/homeClimate";
 import { environmentMeasurement } from "@/shared/lib/measurements";
 import { phaseDay } from "@/shared/lib/phaseDay";
 import { plantDisplayName } from "@/shared/lib/plantIdentity";
 
-const SOURCE: Record<string, string> = { manual: "manual", sensor: "sensor" };
 const noSubscribe = () => () => {};
 
 
@@ -75,9 +74,8 @@ export default function HomePage() {
 
   // GET /weather?grow_id=: 409 = sem local (H2), 404 = de outra conta, 502/504 = o serviço não respondeu (H5).
   // Uma leitura nova de dentro pede de novo ao servidor (a previsão fica em cache lá).
-  const lastInside = (["temperature", "humidity"] as const).map(m => environmentMeasurement(grow?.env, m).observed_at).filter(Boolean).sort().pop() ?? null;
   const weather = useQuery({
-    queryKey: ["weather", grow?.id, lastInside], enabled: !!grow, staleTime: 10 * 60_000,
+    queryKey: ["weather", grow?.id], enabled: !!grow, staleTime: 10 * 60_000,
     queryFn: () => api<Weather>(`/weather?grow_id=${grow!.id}`),
     retry: (n, e) => n < 1 && !(e instanceof ApiError && e.response.status >= 400 && e.response.status < 500),
   });
@@ -140,9 +138,6 @@ export default function HomePage() {
   const w = weather.data;
   const tip = !outdoor && w?.weather_tip ? w.weather_tip : null;
   const place = grow.location_label ?? detail?.location_label ?? (state === "ok" ? "Local do ambiente" : null);
-  const insideRef = temperature.value != null ? temperature : humidity;
-  const insideTag = temperature.value != null || humidity.value != null
-    ? [SOURCE[insideRef.source ?? ""] ?? null, stamp(insideRef.observed_at)].filter(Boolean).join(" · ").toUpperCase() || null : null;
 
   const plantIds = new Set(growPlants.map(p => p.id));
   const lastWatering = Object.fromEntries(growPlants.map(p => [p.id, summaries.data?.[p.id]?.last_watering_at]));
@@ -171,18 +166,14 @@ export default function HomePage() {
 
   // Item 30 (W30): os cartões usam as peças de components/lg.tsx.
   const envPanel = <EnvCard {...growPanelProps({ grow: { ...grow, ...(detail ?? {}) }, plantCount: growPlants.length, items: attention.items, minute })} />;
-  const compareRows = w && !outdoor ? compareClimate({ t: w.temperature, rh: w.humidity }, { t: temperature.value, rh: humidity.value }) : null;
   const climate = (
     <ClimateCardStd
       state={state} growName={grow.name} outdoor={outdoor}
       placeTag={[place, state === "ok" ? stamp(w?.fetched_at) : null].filter(Boolean).join(" · ") || null}
       weather={w ? { t: whole(w.temperature), rh: whole(w.humidity), condition: w.weather_description, range: outdoorLine(w) || null } : null}
-      inside={{ t: temperature.value, rh: humidity.value, tag: insideTag }}
-      compare={[compareRows?.temperature?.tag, compareRows?.humidity?.tag].filter((x): x is string => !!x)}
       tip={tip ? tip.title : null}
       onLocate={() => setPlaceMode("locate")} onSearch={() => setPlaceMode("city")}
       onChangePlace={() => setPlaceMode("place")} onRetry={() => void weather.refetch()}
-      readingHref={routes.growReading(grow.id)}
       bobbyHref={tip ? routes.bobbyAsk(tip.cta_prompt || tip.title, { grow_id: grow.id }) : routes.bobbyDraft(`Como o clima lá fora afeta a ${grow.name}?`, { grow_id: grow.id })} />
   );
 
