@@ -1,7 +1,6 @@
 /* eslint-disable @next/next/no-img-element */
 import Link from "next/link";
 import type { ReactNode } from "react";
-import type { AttentionItem, CompareRow } from "@/shared/lib/homeClimate";
 import { DAY, dialProgress, lightNow } from "@/shared/lib/lightSchedule";
 import { formatMeasurementValue } from "@/shared/lib/measurements";
 
@@ -33,15 +32,6 @@ export function TextAction({ label, href, onClick }: { label: string; href?: str
   return null;
 }
 
-function SmallButton({ label, onClick, secondary }: { label: string; onClick: () => void; secondary?: boolean }) {
-  return (
-    <button type="button" onClick={onClick}
-      className={`flex min-h-11 flex-1 items-center justify-center rounded-[10px] px-1 text-center text-[15px] leading-5 font-semibold cursor-pointer ${secondary ? "border border-input-border bg-surface text-text-primary hover:bg-surface-high" : "bg-primary text-surface hover:bg-primary-dark"}`}>
-      {label}
-    </button>
-  );
-}
-
 /** Mostrador de segmentos (components/data/SegmentedDisplay do mobile). */
 const DIGIT_SIZE = {
   large: "min-w-10 py-2 text-[40px] leading-8",
@@ -68,11 +58,12 @@ export function HomeGreeting({ name, date, grow, onPickGrow, tag }: { name: stri
     <div className="flex items-center gap-2 pt-1">
       <div className="min-w-0 flex-1">
         {/* Item 29 (T3c): o nome corta com "…" numa linha só; a tag do plano nunca quebra nem encolhe. */}
-        <div className="flex min-w-0 items-center gap-2.5">
-          <h1 className="min-w-0 truncate text-2xl leading-[30px] font-bold text-text-primary md:text-[28px] md:leading-9">{name ? `Olá, ${name}` : "Olá"}</h1>
+        {/* Item 30 (W30): H1 em Share Tech 28 e a data como rótulo (Share Tech 12, caixa alta), 4 abaixo. */}
+        <div className="flex min-w-0 items-center gap-3">
+          <h1 className="type-h1 min-w-0 truncate text-display">{name ? `Olá, ${name}` : "Olá"}</h1>
           {tag}
         </div>
-        <p className="text-sm leading-[18px] text-text-secondary">{date}</p>
+        <p className="type-label mt-1 text-text-secondary">{date}</p>
       </div>
       {!!grow && onPickGrow && (
         <button type="button" onClick={onPickGrow} aria-label={`Ambiente: ${grow}. Trocar`}
@@ -82,171 +73,6 @@ export function HomeGreeting({ name, date, grow, onPickGrow, tag }: { name: stri
         </button>
       )}
     </div>
-  );
-}
-
-type Inside = { t: number | null; rh: number | null; tag: string | null };
-/**
- * Um mostrador com o nome em cima, no rótulo dos blocos do painel (pedido do usuário em 2026-11-01: dois mostradores
- * soltos confundiam). Lido numa frase só, "Temperatura lá fora 22 graus"; o rótulo visual fica fora do leitor de tela.
- */
-function Gauge({ kind, where, value, size }: { kind: "t" | "rh"; where: "lá fora" | "dentro"; value: number | null; size?: "small" | "auto" }) {
-  const name = kind === "t" ? "Temperatura" : "Umidade do ar";
-  const amount = value == null ? "não informado" : `${value} ${kind === "t" ? "graus" : "por cento"}`;
-  return (
-    <span className="flex flex-col gap-1">
-      <span aria-hidden className="font-label text-[13px] leading-4 text-text-secondary">{name.toUpperCase()}</span>
-      <SegmentedDisplay size={size} value={value} unit={kind === "t" ? "°" : "%"} spoken={`${name} ${where} ${amount}`} />
-    </span>
-  );
-}
-
-export type ClimateProps = {
-  state: "loading" | "ok" | "no_location" | "unavailable" | "not_found";
-  growName: string; outdoor: boolean; place: string | null;
-  weather?: { t: number; rh: number | null; icon: "day" | "night" | null; condition: string; line: string } | null;
-  inside: Inside;
-  compare: { temperature: CompareRow | null; humidity: CompareRow | null } | null;
-  tip?: { title: string; text: string; basis: string } | null;
-  footer: string;
-  onLocate: () => void; onSearch: () => void; onChangePlace: () => void; onRetry: () => void;
-  readingHref: string | null; askTipHref: string | null;
-};
-
-const COMPARE_TONE: Record<CompareRow["tone"], TagTone> = { cooler: "night", warmer: "alert", more: "calm", less: "night", same: "plain" };
-const label = "font-label text-sm leading-[18px] text-text-secondary";
-const note = "text-xs leading-4 text-text-secondary";
-const hline = <div className="h-px bg-stroke" />;
-
-/** "CLIMA AGORA": lá fora × dentro (H1), sem local (H2 / W4), clima indisponível ou sem leitura dentro (H5 / W5). */
-export function ClimateCard(p: ClimateProps) {
-  const title = p.outdoor ? "CLIMA AGORA · NO LOCAL" : "CLIMA AGORA";
-  const place = p.place && (
-    <button type="button" onClick={p.onChangePlace} aria-label={`Local: ${p.place}. Trocar`} className="flex max-w-[55%] items-center gap-1 hover:underline cursor-pointer">
-      {p.state === "ok" && <img src="/figma/pin.svg" alt="" />}
-      <span className="truncate text-[13px] leading-4 text-text-secondary">{p.place}</span>
-    </button>
-  );
-  if (p.state === "loading") return <SkeletonCard />;
-  if (p.state === "no_location") {
-    return (
-      <HomeCard className="gap-2.5">
-        <CardHeader title={title} />
-        <p className="text-[15px] leading-[21px] text-text-primary">Defina onde fica a {p.growName} para ver o clima lá fora e comparar com o ambiente.</p>
-        <div className="flex gap-2"><SmallButton label="Usar minha localização" onClick={p.onLocate} /><SmallButton secondary label="Buscar cidade" onClick={p.onSearch} /></div>
-        <p className={note}>Usamos só a cidade aproximada, uma vez. Não acompanhamos onde você está.</p>
-      </HomeCard>
-    );
-  }
-  const hasInside = p.inside.t != null || p.inside.rh != null;
-  const insideDisplays = (
-    <>
-      <div className="flex items-end gap-2">
-        <Gauge size="small" kind="t" where="dentro" value={p.inside.t == null ? null : Math.round(p.inside.t)} />
-        <Gauge size="small" kind="rh" where="dentro" value={p.inside.rh == null ? null : Math.round(p.inside.rh)} />
-      </div>
-      {!!p.inside.tag && <Tag tone="calm" label={p.inside.tag} />}
-    </>
-  );
-  const insideTitle = <p className={label}>DENTRO · {p.growName.toUpperCase()}</p>;
-  const noReading = !p.outdoor && !hasInside && (
-    <div className="flex flex-col gap-1.5">{insideTitle}<p className="text-[15px] leading-[21px] text-text-primary">Sem leitura de temperatura e umidade.</p></div>
-  );
-  const registerReading = p.readingHref
-    ? <Link href={p.readingHref} className="flex min-h-11 flex-1 items-center justify-center rounded-[10px] bg-primary text-[15px] font-semibold text-surface hover:bg-primary-dark">Registrar leitura</Link>
-    : null;
-
-  if (p.state !== "ok" || !p.weather) {
-    return (
-      <HomeCard className="gap-2.5">
-        <CardHeader title={title} right={place} />
-        <p className="text-[15px] leading-5 font-semibold text-text-primary">Não foi possível obter o clima agora.</p>
-        <p className="text-[13px] leading-[18px] text-text-secondary">O serviço de clima não respondeu. Tentamos de novo em alguns minutos.</p>
-        {!p.outdoor && hline}
-        {!p.outdoor && hasInside ? <div className="flex flex-col gap-1.5">{insideTitle}{insideDisplays}</div> : noReading}
-        <div className="flex gap-2">
-          {!p.outdoor && !hasInside && registerReading}
-          <SmallButton secondary={!p.outdoor && !hasInside && !!registerReading} label="Tentar de novo" onClick={p.onRetry} />
-        </div>
-      </HomeCard>
-    );
-  }
-  const w = p.weather;
-  return (
-    <HomeCard className="gap-3">
-      <CardHeader title={title} right={place} />
-      {/*
-        Pedido do usuário (2026-11-06, ux/web-clima-distribuicao.png): temperatura e umidade lado a lado, a condição com
-        o ícone embaixo, depois máx · mín. Sem largura, os mostradores diminuem (tamanho "auto") em vez de quebrar a linha.
-      */}
-      <div className="@container flex flex-col gap-1.5">
-        <p className={label}>LÁ FORA</p>
-        <div className="flex items-end gap-2">
-          <Gauge size="auto" kind="t" where="lá fora" value={w.t} />
-          {w.rh != null && <Gauge size="auto" kind="rh" where="lá fora" value={w.rh} />}
-        </div>
-        <p className="flex items-center gap-1.5 text-sm leading-[18px] font-semibold text-text-primary">
-          {w.icon === "day" ? <img src="/figma/weather-partly-cloudy-day.svg" alt="" width={24} height={24} /> : w.icon === "night" ? <img src="/figma/moon-small.svg" alt="" width={20} height={20} className="m-0.5" /> : null}
-          {w.condition}
-        </p>
-        {!!w.line && <p className="text-[13px] leading-[18px] text-text-secondary">{w.line}</p>}
-      </div>
-      {!p.outdoor && hasInside && <>{hline}<div className="flex flex-col gap-1.5">{insideTitle}{insideDisplays}</div></>}
-      {noReading && <>{hline}{noReading}{registerReading && <div className="flex gap-2">{registerReading}</div>}</>}
-      {!!p.compare && (p.compare.temperature || p.compare.humidity) && (
-        <div className="flex flex-col gap-1.5 pt-2.5">
-          {hline}
-          {([["TEMPERATURA", p.compare.temperature], ["UMIDADE DO AR", p.compare.humidity]] as const).map(([name, row]) => row && (
-            <div key={name} className="flex gap-2.5">
-              <p className="font-label w-[98px] shrink-0 text-[13px] leading-[18px] text-text-secondary">{name}</p>
-              <div className="flex flex-1 flex-col gap-1"><p className="text-sm leading-[18px] font-semibold text-text-primary">{row.text}</p><Tag tone={COMPARE_TONE[row.tone]} label={row.tag} /></div>
-            </div>
-          ))}
-        </div>
-      )}
-      {!!p.tip && (
-        <div className="flex flex-col gap-1.5 rounded-xl bg-surface-bobby px-3 py-2.5">
-          <div className="flex items-center gap-2">
-            <img src="/figma/bobby-calm.png" alt="" width={20} height={26} className="h-[26px] w-[19.65px] object-cover" />
-            <p className="font-label flex-1 text-[13px] leading-4 text-display">DICA DO BOBBY</p>
-          </div>
-          <p className="text-[15px] leading-5 font-semibold text-text-primary">{p.tip.title}</p>
-          <p className="text-sm leading-5 text-text-primary">{p.tip.text}</p>
-          {!!p.tip.basis && <p className={note}>{p.tip.basis}</p>}
-          <TextAction label="Perguntar ao Bobby sobre isso" href={p.askTipHref} />
-        </div>
-      )}
-      <p className={note}>{p.footer}</p>
-    </HomeCard>
-  );
-}
-
-/** "PRECISA DE ATENÇÃO" com até 3 itens e o total; sem itens, uma linha. */
-export function AttentionCard({ items, total, hrefOf }: { items: AttentionItem[]; total: number; hrefOf: (i: AttentionItem) => string | null }) {
-  return (
-    <HomeCard>
-      <CardHeader title="PRECISA DE ATENÇÃO" right={total > 0 ? <Tag tone="alert" label={String(total)} /> : undefined} />
-      {!items.length ? <p className="pt-2.5 text-[13px] leading-4 text-text-secondary">Nada pede atenção agora.</p> : items.map(item => {
-        const href = hrefOf(item);
-        const body = (
-          <>
-            <span className="flex min-w-0 flex-1 flex-col gap-1">
-              <span className="line-clamp-2 text-[15px] leading-5 font-semibold text-text-primary">{item.title}</span>
-              <span className="flex items-center gap-1.5"><Tag tone={item.tag === "BOBBY" ? "calm" : "alert"} label={item.tag} /><span className="truncate text-[13px] leading-4 text-text-secondary">{item.meta}</span></span>
-            </span>
-            {href && <img src="/figma/chevron-right-20.svg" alt="" />}
-          </>
-        );
-        return (
-          <div key={item.key}>
-            {hline}
-            {href
-              ? <Link href={href} className="flex items-center gap-2.5 py-2.5 hover:bg-surface-high">{body}</Link>
-              : <div className="flex items-center gap-2.5 py-2.5">{body}</div>}
-          </div>
-        );
-      })}
-    </HomeCard>
   );
 }
 
@@ -344,7 +170,7 @@ export function BobbyBrief({ title, body, footer, askHref }: { title: string; bo
         </div>
       </div>
       {askHref && <Link href={askHref} className="flex min-h-11 items-center justify-center rounded-[10px] bg-primary text-[15px] font-semibold text-surface hover:bg-primary-dark">Perguntar ao Bobby</Link>}
-      {!!footer && <p className={note}>{footer}</p>}
+      {!!footer && <p className="text-xs leading-4 text-text-secondary">{footer}</p>}
     </HomeCard>
   );
 }

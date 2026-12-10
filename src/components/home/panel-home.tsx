@@ -6,7 +6,6 @@ import { SegmentedDisplay } from "@/components/home/blocks";
 import { BobbyIcon } from "@/components/bobby-icon";
 import { CornerLink, Lamp, Marker, PanelButton, PanelCard, PanelLabel, PanelTitle, SegMeter, type LampState, type MarkerTone } from "@/components/panel";
 import type { Suggestion } from "@/lib/home-v3";
-import type { AttentionItem } from "@/shared/lib/homeClimate";
 
 /**
  * Início no painel (UX item 23b; web W1p 2423:23781, celular I1 2422:22825, estados E1 e E2 2424:23423).
@@ -15,33 +14,6 @@ import type { AttentionItem } from "@/shared/lib/homeClimate";
  */
 
 const sentence = "text-[15px] leading-[21px] text-text";
-
-/** "PRECISA DE ATENÇÃO" com a lâmpada e a contagem no mostrador; some sem item. */
-export function AttentionPanel({ items, total, hrefOf, wide = false }: { items: AttentionItem[]; total: number; hrefOf: (i: AttentionItem) => string | null; wide?: boolean }) {
-  return (
-    <PanelCard label="Precisa de atenção">
-      <PanelTitle lamp="attention" divider right={<SegmentedDisplay size="small" value={total} unit="" spoken={`${total} itens`} />}>Precisa de atenção</PanelTitle>
-      <ul className={wide ? "flex flex-col lg:grid lg:grid-cols-3 lg:gap-x-6" : "flex flex-col"}>
-        {items.map(item => {
-          const href = hrefOf(item);
-          const body = (
-            <>
-              <Marker>{item.tag}</Marker>
-              <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-                <span className="text-base leading-5 font-semibold text-text-primary">{item.title}</span>
-                <span className="text-sm leading-5 text-text-secondary">{item.meta}</span>
-              </span>
-              {href && <span aria-hidden className="text-text-primary">›</span>}
-            </>
-          );
-          return <li key={item.key}>{href
-            ? <Link href={href} className="flex min-h-11 items-start gap-2.5 py-2 hover:bg-surface-high">{body}</Link>
-            : <div className="flex items-start gap-2.5 py-2">{body}</div>}</li>;
-        })}
-      </ul>
-    </PanelCard>
-  );
-}
 
 export type Reading = { value: number | null; unit: "°" | "%"; label: string; marker: { text: string; tone: MarkerTone } };
 

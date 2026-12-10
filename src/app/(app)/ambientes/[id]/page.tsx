@@ -4,15 +4,14 @@
 import { useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
-import { useState, type ReactNode } from "react";
-import { SegmentedDisplay } from "@/components/home/blocks";
+import { useState } from "react";
 import { GrowPicker } from "@/components/home/place-flow";
-import { ExhaustDimmer, PanelTag, PhotoperiodDial, PpfdGauge, type PanelTone } from "@/components/grows/instruments";
+import { ExhaustDimmer, PhotoperiodDial, PpfdGauge } from "@/components/grows/instruments";
 import { RelayControl } from "@/components/relays/relay-ui";
 import { SUBJECT, scheduleFacts, useGrowRelays } from "@/components/relays/grow-relays";
 import { SensorsBlock } from "@/components/sensors/panel-block";
 import { GrowShopBlock } from "@/components/shop";
-import { CornerLink, Lamp, Marker, PanelButton, PanelCard, PanelLabel, PanelTitle, type LampState } from "@/components/panel";
+import { CardFooter, CardTitle as StdTitle, GaugeM, GaugeRow, LgButton, LgCard, PageHeading, RowList, Tag, TitleAction } from "@/components/lg";
 import { BackLink, Button, Spinner } from "@/components/ui";
 import { backendNextAction, nextAction, nextMarker, readingMarker, type SummaryV3 } from "@/lib/home-v3";
 import { api } from "@/lib/api";
@@ -33,14 +32,6 @@ import type { EquipmentKind } from "@/shared/lib/equipmentForms";
 import type { GrowResponse } from "@/shared/types/api";
 
 const PHASE_TAG: Record<string, string> = { germination: "GERMINAÇÃO", seedling: "MUDA", veg: "VEGA", flower: "FLORA", late_flower: "FLORA FINAL", harvest: "COLHEITA", drying: "SECAGEM", curing: "CURA" };
-function CardTitle({ icon, title, edit }: { icon: ReactNode; title: string; edit?: { label: string; href: string } }) {
-  return (
-    <div className="flex items-center justify-between gap-2">
-      <div className="flex items-center gap-2.5">{icon}<h2 className="font-label text-base leading-[19px] text-display">{title}</h2></div>
-      {edit && <Link href={edit.href} aria-label={edit.label} className="flex h-10 w-10 items-center justify-center rounded-lg hover:bg-bg"><img src="/figma/edit.svg" alt="" /></Link>}
-    </div>
-  );
-}
 function Field({ label, value }: { label: string; value: string }) {
   return <div className="flex items-center gap-2"><span className="font-label text-sm leading-4 text-display">{label}</span><span className="flex-1 bg-bg text-center text-sm leading-[17px] text-display">{value}</span></div>;
 }
@@ -112,7 +103,6 @@ export default function GrowPanelPage() {
     : schedule.light >= 1440 ? "PROGRAMAÇÃO · 24/0"
     : schedule.onAt == null ? `PROGRAMAÇÃO · ${photoperiodText(schedule.light)}`
     : `PROGRAMAÇÃO · ${formatClock(schedule.onAt)} → ${formatClock(offMinute(schedule.onAt, schedule.light))}`;
-  const lightTone: PanelTone = light.value == null ? "alert" : light.source === "sensor" ? "pink" : "calm";
   const progress = dialProgress(schedule.onAt, schedule.light, minute);
   const lightNow = progress.kind === "full" ? { lit: true, text: "Luz acesa · o dia todo" } : progress.kind === "cycle" ? (progress.lit ? { lit: true, text: `Luz acesa · faltam ${durationLabel(progress.remaining)}` } : { lit: false, text: `Luz apagada · liga às ${formatClock(progress.on)}` }) : null;
 
@@ -127,7 +117,6 @@ export default function GrowPanelPage() {
   const first = attention.items[0];
   const out = (key: string) => { const it = attention.items.find(i => i.key === key); return it ? (/ abaixo /.test(it.title) ? "abaixo" : "acima") : null; };
   const tOut = out("range-temperature"), hOut = out("range-humidity");
-  const lamp: LampState = attention.total ? "attention" : temperature.value == null && humidity.value == null ? "none" : "ok";
   const dims = grow.tent_width_cm != null && grow.tent_depth_cm != null && grow.tent_height_cm != null ? `${grow.tent_width_cm}×${grow.tent_depth_cm}×${grow.tent_height_cm}` : null;
   const phaseNames = [...new Set(plants.map(p => PHASE_TAG[p.current_phase]).filter(Boolean))];
   const pots = grow.pot_count ?? 0;
@@ -137,48 +126,42 @@ export default function GrowPanelPage() {
     phaseNames.length ? phaseNames.join(" e ") : null,
   ].filter((x): x is string => !!x);
 
+  // Item 30 · lote 2 (W34 2504:1108): todos os cartões com o título e o slot padrão, rodapé de 2 botões e mostradores M.
+  // Os controladores (PPFD com o dial, o knob da exaustão, os ventiladores) mantêm o desenho; só a moldura muda.
   const attentionCard = first && (
-    <PanelCard label="Precisa de atenção">
-      <PanelTitle lamp="attention" right={<Marker tone="out">{first.tag === "AMBIENTE" ? first.title.replace(` da ${grow.name}`, "") : first.tag}</Marker>}>Precisa de atenção</PanelTitle>
-      <p className="text-[15px] leading-[21px] text-text">{first.title}. {first.meta}.</p>
-      {attention.items.slice(1).map(i => <p key={i.key} className="text-sm leading-5 text-text-secondary">· {i.title} — {i.meta}</p>)}
-      <div className="flex"><PanelButton kind="clear" label="Perguntar ao Bobby" href={routes.bobbyDraft(`${first.title}. O que você recomenda?`, first.target.kind === "grow" ? { grow_id: grow.id } : { plant_id: first.target.id })} /></div>
-    </PanelCard>
+    <LgCard label="Precisa de atenção" className="!h-auto">
+      <StdTitle right={<Tag>{attention.total} {attention.total === 1 ? "item" : "itens"}</Tag>}>Precisa de atenção</StdTitle>
+      <Tag tone="out">{first.tag === "AMBIENTE" ? first.title.replace(` da ${grow.name}`, "") : first.tag}</Tag>
+      <p className="type-text text-text">{first.title}. {first.meta}.</p>
+      {attention.items.slice(1).map(i => <p key={i.key} className="type-text text-text-secondary">· {i.title} — {i.meta}</p>)}
+      <CardFooter>
+        <LgButton kind="secondary" label="Histórico" href={routes.growHistory(grow.id)} />
+        <LgButton label="Bobby" href={routes.bobbyDraft(`${first.title}. O que você recomenda?`, first.target.kind === "grow" ? { grow_id: grow.id } : { plant_id: first.target.id })} />
+      </CardFooter>
+    </LgCard>
   );
-  const reading = (label: string, value: number | null, unit: "°" | "%", target: number | null | undefined, outOf: string | null) => (
-    <div className="flex flex-col gap-1.5">
-      <PanelLabel>{label}</PanelLabel>
-      <SegmentedDisplay value={value == null ? null : Math.round(value)} unit={unit} label={label} />
-      {target != null ? <Marker tone={outOf ? "out" : "plain"}>Alvo {Math.round(target)}{unit === "°" ? "°" : "%"}</Marker> : <Marker>Sem alvo</Marker>}
-    </div>
-  );
+  const target = (value: number | null | undefined, unit: "°" | "%") => value != null ? `Alvo ${Math.round(value)}${unit}` : "Sem alvo";
   const vpdMarker = readingMarker(vpd, null);
+  const tempMarker = readingMarker(temperature, null);
   const envCard = (
-    <PanelCard label="Ambiente">
-      <PanelTitle divider right={<CornerLink href={routes.growEdit(grow.id)}>Editar alvos</CornerLink>}>Ambiente</PanelTitle>
-      <div className="flex flex-wrap gap-x-5 gap-y-3">
-        {reading("Temperatura", temperature.value, "°", grow.target_temp_c, tOut)}
-        {reading("Umidade", humidity.value, "%", grow.target_humidity_rh, hOut)}
-      </div>
-      {grow.grow_type !== "outdoor" && (
-        <div className="flex flex-wrap items-center gap-2">
-          <PanelLabel>VPD · kPa</PanelLabel>
-          <SegmentedDisplay size="small" value={vpd.value} unit="" label="VPD" />
-          <Marker>{vpd.value == null ? "Sem leitura" : vpd.source === "sensor" ? "Sensor" : "Calculado"}</Marker>
-          {vpd.value != null && <Marker tone={vpdMarker.tone}>{vpdMarker.text}</Marker>}
-        </div>
-      )}
-      {temperature.value != null && <div className="flex"><Marker tone={readingMarker(temperature, null).tone}>{readingMarker(temperature, null).text}</Marker></div>}
-      <div className="mt-auto flex gap-2.5">
-        <PanelButton kind="clear" label="Histórico" href={routes.growHistory(grow.id)} />
-        {!archived && <PanelButton label="Registrar" href={routes.growReading(grow.id)} />}
-      </div>
-    </PanelCard>
+    <LgCard label="Ambiente" className="!h-auto">
+      <StdTitle right={<TitleAction href={routes.growEdit(grow.id)}>Editar alvos</TitleAction>}>Ambiente</StdTitle>
+      <GaugeRow>
+        <GaugeM label="Temperatura" value={temperature.value == null ? null : Math.round(temperature.value)} unit="°" caption={target(grow.target_temp_c, "°")} tone={tOut ? "out" : "plain"} />
+        <GaugeM label="Umidade" value={humidity.value == null ? null : Math.round(humidity.value)} unit="%" caption={target(grow.target_humidity_rh, "%")} tone={hOut && !tOut ? "out" : "plain"} />
+        {grow.grow_type !== "outdoor" && <GaugeM label="VPD · kPa" value={vpd.value} decimals={1} caption={vpd.value == null ? "Sem leitura" : vpd.source === "sensor" ? "Sensor" : vpdMarker.text} />}
+      </GaugeRow>
+      {temperature.value != null && <Tag>{tempMarker.text}</Tag>}
+      <CardFooter>
+        <LgButton kind="secondary" label="Histórico" href={routes.growHistory(grow.id)} />
+        {!archived && <LgButton label="Registrar" href={routes.growReading(grow.id)} />}
+      </CardFooter>
+    </LgCard>
   );
   const plantsCard = (
-    <PanelCard label="Plantas neste ambiente">
-      <PanelTitle divider>Plantas neste ambiente · {plants.length}</PanelTitle>
-      <ul className="flex flex-col">
+    <LgCard label="Plantas neste ambiente" className="!h-auto">
+      <StdTitle right={<Tag>{plants.length}</Tag>}>Plantas neste ambiente</StdTitle>
+      <ul className="-mt-1 flex flex-col">
         {plants.map(plant => {
           const s = summaries.data?.[plant.id] as (typeof summaries.data extends Record<string, infer T> | undefined ? T : never) & SummaryV3 | undefined;
           const fromBackend = backendNextAction(s);
@@ -186,80 +169,70 @@ export default function GrowPanelPage() {
           const next = fromBackend ? nextMarker(fromBackend, s?.last_watering_at) : local ? nextMarker({ text: local.text, watering: local.tag === "REGA" }, s?.last_watering_at) : null;
           const day = s?.phase_day ?? phaseDay(plant);
           return (
-            <li key={plant.id}>
-              <Link href={routes.plant(plant.id) ?? "#"} className="flex min-h-12 items-center gap-2.5 py-1.5 hover:bg-surface-high">
-                <Lamp state={next ? "attention" : "ok"} />
-                <span className="font-label text-lg leading-6 text-text-primary">{plantDisplayName(plant)}</span>
-                <span className="flex flex-1 flex-wrap gap-1.5">
-                  <Marker>{(PHASE_TAG[plant.current_phase] ?? "Fase não informada") + (day ? ` · dia ${day}` : "")}</Marker>
-                  {next && <Marker tone="light">{next}</Marker>}
+            <li key={plant.id} className="border-b border-stroke last:border-b-0">
+              <Link href={routes.plant(plant.id) ?? "#"} className="-mx-1 flex min-h-16 items-center gap-3 rounded-md px-1 py-3 hover:bg-surface-high">
+                <span className="flex min-w-0 flex-1 flex-col gap-1">
+                  <span className="type-strong truncate text-text-primary">{plantDisplayName(plant)}</span>
+                  <span className="flex flex-wrap gap-1.5">
+                    <Tag>{(PHASE_TAG[plant.current_phase] ?? "Fase não informada") + (day ? ` · dia ${day}` : "")}</Tag>
+                    {next && <Tag tone="action">{next}</Tag>}
+                  </span>
                 </span>
-                <span aria-hidden className="text-text-primary">›</span>
+                <span aria-hidden className="type-label text-display">›</span>
               </Link>
             </li>
           );
         })}
+        {routes.newPlant(grow.id) && !archived && (
+          <li><Link href={routes.newPlant(grow.id)!} className="-mx-1 flex min-h-12 items-center gap-3 rounded-md px-1 py-3 hover:bg-surface-high">
+            <span className="type-strong flex-1 text-text-primary">+ Adicionar planta</span><span aria-hidden className="type-label text-display">›</span>
+          </Link></li>
+        )}
       </ul>
-      {!plants.length && <p className="text-[15px] leading-[21px] text-text">Nenhuma planta ativa neste ambiente.</p>}
-      {routes.newPlant(grow.id) && !archived && <div className="flex"><PanelButton kind="clear" label="Adicionar planta" href={routes.newPlant(grow.id)} /></div>}
-    </PanelCard>
+      {!plants.length && <p className="type-text text-text">Nenhuma planta ativa neste ambiente.</p>}
+    </LgCard>
   );
   const lightCard = (
-    <PanelCard label="Iluminação">
-      <CardTitle icon={<img src="/figma/light.svg" alt="" />} title="ILUMINAÇÃO" edit={{ label: "Editar iluminação", href: form("light") }} />
+    <LgCard label="Iluminação" className="!h-auto">
+      <StdTitle right={<TitleAction href={form("light")} label="Editar iluminação">Editar</TitleAction>}>Iluminação</StdTitle>
       {relayLine("light", "light")}
-      <div className="flex flex-wrap items-center gap-2">
-        <span className="text-sm leading-[17px] text-display">{lightDescription(grow) ?? "Luminária não informada"}</span>
-        {schedule.light != null && (
-          <span className="flex min-w-[160px] flex-1">
-            <span className="flex flex-1 items-center justify-center gap-2.5 bg-state-alert px-2.5 text-sm"><img src="/figma/sun-small.svg" alt="" />{durationLabel(schedule.light)}</span>
-            <span className="flex flex-1 items-center justify-center gap-2.5 bg-stroke-soft px-2.5 text-sm"><img src="/figma/moon-small.svg" alt="" />{durationLabel(1440 - schedule.light)}</span>
-          </span>
-        )}
-      </div>
+      <p className="type-text text-text">{lightDescription(grow) ?? "Luminária não informada"}</p>
       {/* UX 2a: o timer centralizado à direita da régua, sempre na mesma linha; ele encolhe em vez de quebrar. */}
       <div className="@container flex items-center gap-3">
         <PpfdGauge value={null} badge="SEM LEITURA" />
         <div className="flex min-w-0 flex-1 justify-center"><PhotoperiodDial onAt={schedule.onAt} light={schedule.light} lastReading={light} /></div>
       </div>
       <div className="flex flex-wrap gap-1.5">
-        {lightNow && <Marker tone={lightNow.lit ? "light" : "plain"}>{lightNow.text}</Marker>}
+        {lightNow && <Tag tone={lightNow.lit ? "action" : "plain"}>{lightNow.text}</Tag>}
         {/* Programação incompleta ou ausente abre o formulário de Iluminação (Figma 02C J6/J10). */}
-        {scheduleTag ? <Marker>{scheduleTag}</Marker>
+        {scheduleTag ? <Tag>{scheduleTag}</Tag>
           : <Link href={form("light")} aria-label={schedule.incomplete ? "Programação incompleta. Completar a programação de luz" : "Sem programação de luz. Cadastrar a programação"}>
-            <Marker tone={schedule.incomplete ? "out" : "plain"}>{schedule.incomplete ? "Programação incompleta" : "Sem programação"}</Marker>
+            <Tag>{schedule.incomplete ? "Programação incompleta" : "Sem programação"}</Tag>
           </Link>}
-        <PanelTag tone={lightTone} label={light.value == null ? "ESTADO ATUAL: SEM LEITURA" : `LUZ: ${Math.round(light.value)} LUX · ${dayMonthTime(light.observed_at, " ")?.toUpperCase() ?? "SEM DATA"}`} />
+        {schedule.light != null && schedule.light < 1440 && <Tag>{durationLabel(schedule.light)} luz · {durationLabel(1440 - schedule.light)} escuro</Tag>}
+        <Tag>{light.value == null ? "Estado atual: sem leitura" : `Luz: ${Math.round(light.value)} lux · ${dayMonthTime(light.observed_at, " ") ?? "sem data"}`}</Tag>
       </div>
-    </PanelCard>
+    </LgCard>
   );
   const linksCard = (
-    <PanelCard label="Histórico e arquivo">
-      <ul className="-my-1 flex flex-col">
-        {[
-          { title: "Histórico do ambiente", body: "Leituras, luz e equipamentos ao longo do tempo.", href: routes.growHistory(grow.id) },
-          // Com Hub, o cartão "Ambiente" sai do painel; a leitura manual continua por aqui.
-          ...(withHub && !archived ? [{ title: "Registrar leitura", body: "As leituras manuais continuam valendo.", href: routes.growReading(grow.id) ?? "#" }] : []),
-          ...(!archived ? [{ title: "Arquivar ambiente", body: "O histórico continua disponível.", href: routes.growEdit(grow.id) }] : []),
-        ].map(r => (
-          <li key={r.title} className="border-b border-stroke last:border-b-0">
-            <Link href={r.href} className="flex min-h-16 items-center gap-3 py-2.5 hover:bg-surface-high">
-              <span className="flex flex-1 flex-col gap-0.5"><span className="text-base leading-6 font-semibold text-text-primary">{r.title}</span><span className="text-sm leading-5 text-text-secondary">{r.body}</span></span>
-              <span aria-hidden className="text-text-primary">›</span>
-            </Link>
-          </li>
-        ))}
-      </ul>
-    </PanelCard>
+    <LgCard label="Mais" className="!h-auto">
+      <StdTitle>Mais</StdTitle>
+      <RowList rows={[
+        { title: "Histórico do ambiente", body: "Leituras, luz e equipamentos ao longo do tempo.", href: routes.growHistory(grow.id) },
+        // Com Hub, o cartão "Ambiente" sai do painel; a leitura manual continua por aqui.
+        ...(withHub && !archived ? [{ title: "Registrar leitura", body: "As leituras manuais continuam valendo.", href: routes.growReading(grow.id) ?? "#" }] : []),
+        ...(!archived ? [{ title: "Arquivar ambiente", body: "O histórico continua disponível.", href: routes.growEdit(grow.id) }] : []),
+      ]} />
+    </LgCard>
   );
   const exhaustCard = (
-    <PanelCard label="Exaustão">
-      <div className="flex flex-wrap items-start gap-2.5">
-        <div className="flex min-w-[180px] flex-1 flex-col gap-2.5">
-          <CardTitle icon={<img src="/figma/exhaust.svg" alt="" />} title="EXAUSTÃO" edit={{ label: "Editar exaustão", href: form("exhaust") }} />
-          {relayLine("exhaust", "exhaust")}
-          <p className="text-sm leading-[17px] text-display">{exhaustDescription(grow) ?? "Exaustão não informada"}</p>
-          {withExhaust && !relayKit.relayFor("exhaust", "exhaust") && <p className="text-sm leading-[17px] text-display">Registra o ajuste do seu controlador. O app não liga nem regula o exaustor.</p>}
+    <LgCard label="Exaustão" className="!h-auto">
+      <StdTitle right={<TitleAction href={form("exhaust")} label="Editar exaustão">Editar</TitleAction>}>Exaustão</StdTitle>
+      {relayLine("exhaust", "exhaust")}
+      <div className="flex flex-wrap items-start gap-3">
+        <div className="flex min-w-[180px] flex-1 flex-col gap-3">
+          <p className="type-text text-text">{exhaustDescription(grow) ?? "Exaustão não informada"}</p>
+          {withExhaust && !relayKit.relayFor("exhaust", "exhaust") && <p className="type-text text-text-secondary">Registra o ajuste do seu controlador. O app não liga nem regula o exaustor.</p>}
           <div className="flex flex-col gap-1">
             <Field label="LOCAL:" value={locationLabel(grow.exhaust_location)} />
             <Field label="FILTRO DE AR:" value={carbonFilterLabel(grow.carbon_filter)} />
@@ -267,44 +240,46 @@ export default function GrowPanelPage() {
         </div>
         <ExhaustDimmer value={grow.exhaust_power_pct ?? null} updatedAt={grow.exhaust_power_updated_at ?? null} enabled={withExhaust && !archived} onSave={saveExhaustPower} />
       </div>
-    </PanelCard>
+    </LgCard>
   );
   const fanCard = (
-    <PanelCard label="Ventilação" className="!flex-row !gap-0">
-      {(fanList.length ? fanList : [{ title: "Ventilação não informada", location: "NÃO INFORMADO" }]).map((fan, i) => (
-        <div key={i} className={`flex flex-1 flex-col gap-1.5 ${i > 0 ? "border-l border-stroke pl-2" : "pr-2"}`}>
-          <CardTitle icon={<img src="/figma/fan.svg" alt="" />} title="VENTILAÇÃO" edit={{ label: "Editar ventilação", href: form("fans") }} />
-          {grow.fans?.[i] && relayLine("fan", `fan:${(grow.fans[i] as { id?: string }).id ?? i}`)}
-          <p className="text-sm leading-[17px] text-display">{fan.title}</p>
-          <Field label="LOCAL:" value={fan.location} />
-        </div>
-      ))}
-    </PanelCard>
+    <LgCard label="Ventilação" className="!h-auto">
+      <StdTitle right={<TitleAction href={form("fans")} label="Editar ventilação">Editar</TitleAction>}>Ventilação{fanList.length ? ` · ${fanList.length}` : ""}</StdTitle>
+      <div className="flex">
+        {(fanList.length ? fanList : [{ title: "Ventilação não informada", location: "NÃO INFORMADO" }]).map((fan, i) => (
+          <div key={i} className={`flex min-w-0 flex-1 flex-col gap-2 ${i > 0 ? "border-l border-stroke pl-3" : "pr-3"}`}>
+            <span className="flex items-center gap-2"><img src="/figma/fan.svg" alt="" /><span className="type-card-title text-display">Ventilação</span></span>
+            {grow.fans?.[i] && relayLine("fan", `fan:${(grow.fans[i] as { id?: string }).id ?? i}`)}
+            <p className="type-text text-text">{fan.title}</p>
+            <Field label="LOCAL:" value={fan.location} />
+          </div>
+        ))}
+      </div>
+    </LgCard>
   );
 
-  // W5p: atenção, ambiente e plantas | iluminação e histórico | exaustão, ventilação e equipamento. Celular (D1): a mesma ordem, empilhada.
+  // W34: 2 colunas — atenção, ambiente (ou sensores), plantas e "Mais" | iluminação, exaustão, ventilação e equipamento.
+  // Celular (A34): a mesma ordem, empilhada.
   return (
     <>
       <div className="flex flex-col gap-2">
         <BackLink fallback={routes.grows()} />
-        <div className="flex flex-wrap items-center gap-3">
-          <Lamp state={lamp} />
-          <h1 className="font-label min-w-0 flex-1 text-[28px] leading-9 text-text-primary">{grow.name}</h1>
-          <Marker>{[growTypeLabel[grow.grow_type] ?? null, dims].filter(Boolean).join(" · ") || "Ambiente"}</Marker>
-          {active.length > 1 && <div className="flex"><PanelButton kind="clear" label="Trocar ambiente" onClick={() => setPicker(true)} /></div>}
-        </div>
-        <div className="flex flex-wrap gap-1.5">{archived && <Marker tone="out">Arquivado</Marker>}{facts.map(f => <Marker key={f}>{f}</Marker>)}</div>
+        <PageHeading right={<>
+          <Tag>{[growTypeLabel[grow.grow_type] ?? null, dims].filter(Boolean).join(" · ") || "Ambiente"}</Tag>
+          {active.length > 1 && <div className="flex w-[200px]"><LgButton kind="secondary" label="Trocar ambiente" onClick={() => setPicker(true)} /></div>}
+        </>}>{grow.name}</PageHeading>
+        <div className="flex flex-wrap gap-1.5">{archived && <Tag tone="out">Arquivado</Tag>}{facts.map(f => <Tag key={f}>{f}</Tag>)}</div>
       </div>
-      <div className="flex flex-col gap-[14px] lg:grid lg:grid-cols-3 lg:items-start lg:gap-5">
-        <div className="flex flex-col gap-[14px] lg:gap-5">
+      <div className="flex flex-col gap-3 lg:grid lg:grid-cols-2 lg:items-start lg:gap-6">
+        <div className="flex flex-col gap-3 lg:gap-6">
           {attentionCard}
           {withHub ? <SensorsBlock grow={grow} screen={sensorScreen!} /> : <>{envCard}{sensorScreen && <SensorsBlock grow={grow} screen={sensorScreen} />}</>}
           {plantsCard}
+          {linksCard}
         </div>
-        <div className="flex flex-col gap-[14px] lg:gap-5">{lightCard}{linksCard}</div>
-        <div className="flex flex-col gap-[14px] lg:gap-5">
-          {exhaustCard}{fanCard}
-          {!archived && <div className="flex"><PanelButton kind="clear" label="Adicionar equipamento" href={routes.growEquipment(grow.id)} /></div>}
+        <div className="flex flex-col gap-3 lg:gap-6">
+          {lightCard}{exhaustCard}{fanCard}
+          {!archived && <div className="flex"><LgButton kind="secondary" label="Adicionar equipamento" href={routes.growEquipment(grow.id)} /></div>}
           {/* C2 (UX 26b): indicação de equipamento que falta, só com o bloco ligado no Admin e com motivo nos dados. */}
           {!archived && <GrowShopBlock growId={grow.id} />}
         </div>

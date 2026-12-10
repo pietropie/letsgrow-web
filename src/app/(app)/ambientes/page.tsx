@@ -1,8 +1,8 @@
 "use client";
 
-import { SegmentedDisplay } from "@/components/home/blocks";
-import { EnvPanel } from "@/components/home/panel-home";
-import { AddCard, LinkCard, Marker, PanelButton, PanelCard, PanelTitle, SegMeter } from "@/components/panel";
+import { EnvCard } from "@/components/home/home-cards";
+import { CardFooter, CardTitle, GaugeM, LgButton, LgCard, PageHeading, Tag } from "@/components/lg";
+import { AddCard, LinkCard } from "@/components/panel";
 import { Button, Spinner } from "@/components/ui";
 import { usePlanConfigs } from "@/lib/account";
 import { useActivePlants, useBobAlerts, useGrows, useMinuteOfDay, usePlantSummaries } from "@/lib/hooks";
@@ -44,28 +44,20 @@ export default function GrowsPage() {
   const covers = !!rec?.plan_key && rec.reasons.includes("grows_limit") && rec.covers.includes("grows_limit") && !!recLabel;
   const growsTo = rec?.changes.find(c => c.key === "grows")?.to;
 
+  // W32 (item 30, lote 1): o uso do plano vira uma tag à direita do título, rosa no limite.
   const header = (
-    <div className="flex flex-wrap items-center gap-3">
-      <h1 className="font-label text-[28px] leading-9 text-text-primary">Seus ambientes</h1>
-      {usage && (unlimited
-        ? <Marker>{usage.used} {usage.used === 1 ? "ambiente" : "ambientes"}</Marker>
-        : <span className="flex items-center gap-2"><SegMeter filled={usage.used} total={usage.total!} /><Marker tone={atLimit ? "out" : "plain"}>{usage.used} de {usage.total}</Marker></span>)}
-    </div>
+    <PageHeading right={usage && (unlimited
+      ? <Tag>{usage.used} {usage.used === 1 ? "ambiente" : "ambientes"}</Tag>
+      : <Tag tone={atLimit ? "out" : "plain"}>{usage.used} de {usage.total}</Tag>)}>Seus ambientes</PageHeading>
   );
 
-  const limitCard = atLimit && (covers ? (
-    <PanelCard tone="bobby" label="Limite do plano">
-      <PanelTitle right={<SegMeter filled={usage!.used} total={usage!.total!} />}>Limite do plano</PanelTitle>
-      <Marker tone="light">Recomendado para você</Marker>
-      <p className="text-[15px] leading-[21px] text-text">Você usa {usage!.used} de {usage!.total} {usage!.total === 1 ? "ambiente" : "ambientes"}.{typeof growsTo === "number" ? ` O plano ${recLabel} permite ${growsTo} ambientes.` : growsTo === null ? ` O plano ${recLabel} não tem limite de ambientes.` : ""}</p>
-      <div className="flex"><PanelButton label="Ver o plano" href={routes.plans()} /></div>
-    </PanelCard>
-  ) : (
-    <PanelCard label="Limite do plano">
-      <PanelTitle right={<SegMeter filled={usage!.used} total={usage!.total!} />}>Limite do plano</PanelTitle>
-      <p className="text-[15px] leading-[21px] text-text">Você usa {usage!.used} de {usage!.total} {usage!.total === 1 ? "ambiente" : "ambientes"} do seu plano.</p>
-    </PanelCard>
-  ));
+  const limitCard = atLimit && (
+    <LgCard label="Limite do plano">
+      <CardTitle right={<Tag>{usage!.used} de {usage!.total}</Tag>}>Limite do plano</CardTitle>
+      <p className="type-text text-text">Você usa {usage!.used} de {usage!.total} {usage!.total === 1 ? "ambiente" : "ambientes"} do seu plano.{covers ? (typeof growsTo === "number" ? ` O plano ${recLabel} permite ${growsTo} ambientes.` : growsTo === null ? ` O plano ${recLabel} não tem limite de ambientes.` : "") : ""}</p>
+      {covers && <CardFooter><LgButton label="Ver o plano" href={routes.plans()} /></CardFooter>}
+    </LgCard>
+  );
   const archivedRow = archivedCount > 0 && (
     <LinkCard href={routes.archivedGrows()} title="Ambientes arquivados" body={`${archivedCount === 1 ? "1 ambiente" : `${archivedCount} ambientes`} · o histórico continua disponível.`} />
   );
@@ -78,14 +70,15 @@ export default function GrowsPage() {
     return (
       <>
         {header}
-        <div className="flex max-w-[600px] flex-col gap-[14px]">
-          <PanelCard label="Nenhum ambiente">
+        <div className="flex max-w-[600px] flex-col gap-3">
+          <LgCard label="Nenhum ambiente">
+            <CardTitle>Nenhum ambiente</CardTitle>
             <div className="flex items-center gap-3">
-              <SegmentedDisplay size="small" value={null} unit="°" spoken="Sem leitura" />
-              <p className="text-[15px] leading-[21px] text-text">{archivedCount ? "Nenhum ambiente ativo. Crie um novo ou restaure um arquivado; o histórico continua disponível." : "Nenhum ambiente ainda. O ambiente guarda as leituras, a luz e os equipamentos."}</p>
+              <GaugeM label="Temperatura" value={null} unit="°" />
+              <p className="type-text text-text">{archivedCount ? "Nenhum ambiente ativo. Crie um novo ou restaure um arquivado; o histórico continua disponível." : "Nenhum ambiente ainda. O ambiente guarda as leituras, a luz e os equipamentos."}</p>
             </div>
-            <div className="flex"><PanelButton label="Adicionar ambiente" href={routes.newGrow()} /></div>
-          </PanelCard>
+            <CardFooter><LgButton label="Adicionar ambiente" href={routes.newGrow()} /></CardFooter>
+          </LgCard>
           {archivedRow}
         </div>
       </>
@@ -95,8 +88,9 @@ export default function GrowsPage() {
   return (
     <>
       {header}
-      {/* Desktop (pedido do usuário, 12 nov): uma grade só, cartões com a mesma altura por linha. */}
-      <div className="flex flex-col gap-[14px] md:grid md:grid-cols-2 md:gap-5 lg:grid-cols-3">
+      {/* W32: uma grade só, cartões com a mesma altura por linha; 3 colunas quando cabem cartões de ~360, como no Início. */}
+      <div className="@container">
+      <div className="grid gap-3 @min-[740px]:grid-cols-2 @min-[740px]:gap-6 @min-[1120px]:grid-cols-3">
           {active.map(g => {
             const growPlants = (plants.data ?? []).filter(p => p.grow_id === g.id);
             const ids = new Set(growPlants.map(p => p.id));
@@ -107,11 +101,12 @@ export default function GrowsPage() {
               alerts: (alerts.data?.alerts ?? []).filter(a => ids.has(a.plant_id)),
               lastWatering: Object.fromEntries(growPlants.map(p => [p.id, summaries.data?.[p.id]?.last_watering_at])),
             }).items;
-            return <EnvPanel key={g.id} {...growPanelProps({ grow: g, plantCount: g.active_plant_count, items, minute, showDays: true })} />;
+            return <div key={g.id} className="grid min-w-0"><EnvCard {...growPanelProps({ grow: g, plantCount: g.active_plant_count, items, minute, showDays: true })} /></div>;
           })}
         {limitCard}
         {!atLimit && <AddCard href={routes.newGrow()} label="Adicionar ambiente" hint="Um espaço simples também pode ser um ambiente." />}
-        {archivedRow && <div className="flex flex-col md:col-span-2 lg:col-span-3">{archivedRow}</div>}
+        {archivedRow && <div className="flex flex-col @min-[740px]:col-span-2 @min-[1120px]:col-span-3">{archivedRow}</div>}
+      </div>
       </div>
     </>
   );

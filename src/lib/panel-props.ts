@@ -116,7 +116,8 @@ export function growPanelProps(input: {
     light,
     counts: [input.plantCount ? `${input.plantCount} ${input.plantCount === 1 ? "planta" : "plantas"}` : null, pots ? `${pots} ${pots === 1 ? "vaso" : "vasos"}` : null].filter(Boolean).join(" · ") || null,
     phases: Object.entries(grow.active_phases ?? {}).filter(([, n]) => n > 0).map(([k, n]) => `${n > 1 ? `${n} · ` : ""}${phases[k]?.label ?? k}`),
-    note: envItem ? `${envItem.title}: ${envItem.meta.split(" · ").slice(0, 2).join(", ")}.` : na ? `${na.plant_name ? `${na.plant_name}: ` : ""}${na.message}` : null,
+    // Item 30 (lote 1): a frase da faixa saiu porque repetia a tag rosa; fica só a mensagem da próxima ação do backend.
+    note: na ? `${na.plant_name ? `${na.plant_name}: ` : ""}${na.message}` : null,
     recordHref: routes.growReading(grow.id), panelHref: routes.growPanel(grow.id),
   };
 }

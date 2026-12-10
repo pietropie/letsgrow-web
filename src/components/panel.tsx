@@ -90,9 +90,9 @@ export function PanelLabel({ children }: { children: ReactNode }) {
 export function AddCard({ href, label, hint }: { href: string | null; label: string; hint: string }) {
   if (!href) return null;
   return (
-    <Link href={href} className="flex min-h-28 flex-col items-center justify-center gap-1.5 rounded-2xl border border-dashed border-input-border p-5 text-center hover:bg-surface-high">
-      <span className="font-label text-[17px] leading-5 text-text-primary uppercase">+ {label}</span>
-      <span className="text-sm leading-5 text-text-secondary">{hint}</span>
+    <Link href={href} className="flex min-h-28 flex-col items-center justify-center gap-2 rounded-2xl border border-dashed border-input-border p-4 text-center hover:bg-surface-high">
+      <span className="type-button text-text-primary">+ {label}</span>
+      <span className="type-text text-text-secondary">{hint}</span>
     </Link>
   );
 }
@@ -100,12 +100,12 @@ export function AddCard({ href, label, hint }: { href: string | null; label: str
 /** Cartão de link dentro da grade (arquivados, histórico): título, frase e "›". */
 export function LinkCard({ href, title, body }: { href: string | null; title: string; body: string }) {
   return (
-    <Link href={href ?? "#"} className="flex min-h-16 items-center gap-3 rounded-2xl border border-stroke bg-surface px-3.5 py-3 hover:bg-surface-high">
-      <span className="flex flex-1 flex-col gap-0.5">
-        <span className="text-base leading-6 font-semibold text-text-primary">{title}</span>
-        <span className="text-sm leading-5 text-text-secondary">{body}</span>
+    <Link href={href ?? "#"} className="flex min-h-16 items-center gap-3 rounded-2xl border border-stroke bg-surface p-4 hover:bg-surface-high">
+      <span className="flex flex-1 flex-col gap-1">
+        <span className="type-strong text-text-primary">{title}</span>
+        <span className="type-text text-text-secondary">{body}</span>
       </span>
-      <span aria-hidden className="text-text-primary">›</span>
+      <span aria-hidden className="type-label text-display">›</span>
     </Link>
   );
 }

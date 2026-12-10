@@ -2,8 +2,9 @@
 
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useState } from "react";
-import { PlantPanel } from "@/components/home/panel-home";
-import { AddCard, LinkCard, Marker, PanelButton, PanelCard, PanelTitle, SegMeter } from "@/components/panel";
+import { PlantCard } from "@/components/home/home-cards";
+import { CardFooter, CardTitle, LgButton, LgCard, PageHeading, Tag } from "@/components/lg";
+import { LinkCard } from "@/components/panel";
 import { PlantsCalendar } from "@/components/plants/plants-calendar";
 import { Button, Notice, Spinner } from "@/components/ui";
 import { usePlanConfigs } from "@/lib/account";
@@ -106,19 +107,21 @@ function Plants() {
   const covers = !!rec?.plan_key && rec.reasons.includes("plants_limit") && rec.covers.includes("plants_limit") && !!recLabel;
   const plantsTo = rec?.changes.find(c => c.key === "plants")?.to;
 
+  // W33 (item 30, lote 1): o uso numa tag e "ADICIONAR PLANTA →" como ação da página, no cabeçalho.
+  const addHref = routes.newPlant(filter !== "all" && filter !== "attention" ? filter : undefined);
   const header = (
-    <div className="flex flex-wrap items-center gap-3">
-      <h1 className="font-label text-[28px] leading-9 text-text-primary">Suas plantas</h1>
+    <PageHeading right={<>
       {usage && (unlimited
-        ? <Marker>{usage.used} {usage.used === 1 ? "planta" : "plantas"}</Marker>
-        : <span className="flex items-center gap-2"><SegMeter filled={usage.used} total={usage.total!} /><Marker tone={atLimit ? "out" : "plain"}>{usage.used} de {usage.total}</Marker></span>)}
-    </div>
+        ? <Tag>{usage.used} {usage.used === 1 ? "planta" : "plantas"}</Tag>
+        : <Tag tone={atLimit ? "out" : "plain"}>{usage.used} de {usage.total}</Tag>)}
+      {!atLimit && active.length > 0 && addHref && <div className="flex flex-1 md:w-[220px] md:flex-none"><LgButton label="Adicionar planta" href={addHref} /></div>}
+    </>} wideRight>Suas plantas</PageHeading>
   );
   const tabs = (
-    <div role="radiogroup" aria-label="Modo de visualização" className="flex w-full rounded-lg border border-display bg-surface p-[4px] md:w-[300px]">
+    <div role="radiogroup" aria-label="Modo de visualização" className="flex w-full shrink-0 rounded-[10px] border border-display bg-surface p-1 md:w-[360px]">
       {(["cards", "calendar"] as const).map(v => (
         <button key={v} type="button" role="radio" aria-checked={view === v} onClick={() => choose(v)}
-          className={`font-label min-h-10 flex-1 rounded-md text-base leading-[21px] uppercase cursor-pointer ${view === v ? "bg-display text-surface" : "text-display"}`}>{v === "cards" ? "Cartões" : "Calendário"}</button>
+          className={`type-button h-10 flex-1 rounded-lg cursor-pointer ${view === v ? "bg-display text-surface" : "text-display"}`}>{v === "cards" ? "Cartões" : "Calendário"}</button>
       ))}
     </div>
   );
@@ -128,7 +131,7 @@ function Plants() {
     <div role="radiogroup" aria-label="Ambiente" className="-mx-5 flex gap-1.5 overflow-x-auto px-5 md:mx-0 md:flex-1 md:flex-wrap md:px-0">
       {[{ key: "all", label: "Todos os ambientes" }, ...active.map(g => ({ key: g.id, label: g.name }))].map(c => (
         <button key={c.key} type="button" role="radio" aria-checked={(growFilter ?? "all") === c.key} onClick={() => setFilter(c.key)}
-          className={`font-label min-h-9 shrink-0 px-2 text-[13px] leading-4 uppercase cursor-pointer ${(growFilter ?? "all") === c.key ? "bg-display text-surface" : "text-display hover:bg-bg"}`}>{c.label}</button>
+          className={`type-label min-h-9 shrink-0 px-2 cursor-pointer ${(growFilter ?? "all") === c.key ? "bg-display text-surface" : "text-display hover:bg-bg"}`}>{c.label}</button>
       ))}
     </div>
   );
@@ -137,12 +140,12 @@ function Plants() {
       <div role="radiogroup" aria-label="Filtrar plantas" className="-mx-5 flex gap-1.5 overflow-x-auto px-5 md:mx-0 md:flex-1 md:flex-wrap md:px-0">
         {chips.map(c => (
           <button key={c.key} type="button" role="radio" aria-checked={filter === c.key} onClick={() => setFilter(c.key)}
-            className={`font-label min-h-9 shrink-0 px-2 text-[13px] leading-4 uppercase cursor-pointer ${filter === c.key ? "bg-display text-surface" : "text-display hover:bg-bg"}`}>{c.label}</button>
+            className={`type-label min-h-9 shrink-0 px-2 cursor-pointer ${filter === c.key ? "bg-display text-surface" : "text-display hover:bg-bg"}`}>{c.label}</button>
         ))}
       </div>
-      <label className="font-label flex items-center gap-2 text-[13px] text-display uppercase">
+      <label className="type-label flex items-center gap-2 text-display">
         Ordenar:
-        <select value={sort} onChange={e => chooseSort(e.target.value as Sort)} className="font-label min-h-9 cursor-pointer bg-transparent text-[13px] text-display uppercase">
+        <select value={sort} onChange={e => chooseSort(e.target.value as Sort)} className="type-label min-h-9 cursor-pointer bg-transparent text-display">
           {(Object.keys(SORTS) as Sort[]).map(s => <option key={s} value={s}>{SORTS[s]}</option>)}
         </select>
       </label>
@@ -153,16 +156,15 @@ function Plants() {
     <LinkCard href={routes.archivedPlants()} title="Plantas arquivadas e colhidas" body={`${archivedCount === 1 ? "1 planta" : `${archivedCount} plantas`} · o histórico continua disponível.`} />
   );
   const limitCard = atLimit && (
-    <PanelCard tone={covers ? "bobby" : undefined} label="Limite do plano">
-      <PanelTitle right={<span className="flex items-center gap-2"><SegMeter filled={usage!.used} total={usage!.total!} /><Marker tone="out">{usage!.used} de {usage!.total}</Marker></span>}>Limite do plano</PanelTitle>
-      {covers && <Marker tone="light">Recomendado para você</Marker>}
-      <p className="text-[15px] leading-[21px] text-text">
+    <LgCard label="Limite do plano">
+      <CardTitle right={<Tag>{usage!.used} de {usage!.total}</Tag>}>Limite do plano</CardTitle>
+      <p className="type-text text-text">
         Você usa {usage!.used} de {usage!.total} {usage!.total === 1 ? "planta" : "plantas"} do seu plano.
         {covers ? (typeof plantsTo === "number" ? ` O plano ${recLabel} permite ${plantsTo} plantas.` : plantsTo === null ? ` O plano ${recLabel} não tem limite de plantas.` : "") : activePlants.length > 1 ? " Para abrir espaço, abra uma planta e escolha Arquivar." : ""}
       </p>
-      {covers ? <div className="flex"><PanelButton label="Ver o plano" href={routes.plans()} /></div>
-        : activePlants.length === 1 && <div className="flex"><PanelButton kind="clear" label="Arquivar uma planta" href={routes.plant(activePlants[0].id)} /></div>}
-    </PanelCard>
+      {covers ? <CardFooter><LgButton label="Ver o plano" href={routes.plans()} /></CardFooter>
+        : activePlants.length === 1 && <CardFooter><LgButton kind="secondary" label="Arquivar uma planta" href={routes.plant(activePlants[0].id)} /></CardFooter>}
+    </LgCard>
   );
 
   // Sem ambiente ainda não há onde pôr uma planta.
@@ -172,7 +174,7 @@ function Plants() {
         {header}
         <div className="flex max-w-[600px] flex-col gap-4">
           <Notice title="Ainda não há plantas" body="Primeiro, dê um nome ao ambiente. Os detalhes podem ser adicionados depois." />
-          <div className="flex"><PanelButton label="Começar pelo ambiente" href={routes.newGrow()} /></div>
+          <div className="flex"><LgButton label="Começar pelo ambiente" href={routes.newGrow()} /></div>
         </div>
       </>
     );
@@ -187,28 +189,27 @@ function Plants() {
       {loading ? <Spinner /> : error ? <div className="max-w-[600px]"><Button secondary label="Não foi possível carregar. Tentar novamente" onClick={() => void (grows.isError ? grows.refetch() : all.refetch())} /></div>
         : view === "calendar"
           ? (all.data!.length ? <PlantsCalendar plants={all.data!} grows={active} growId={growFilter} />
-            : <div className="flex max-w-[600px] flex-col gap-4"><Notice title="Ainda não há plantas" body="Você pode adicionar a primeira planta quando quiser. Os registros de todas as plantas aparecem aqui." /><div className="flex"><PanelButton kind="clear" label="Adicionar planta" href={routes.newPlant()} /></div></div>)
+            : <div className="flex max-w-[600px] flex-col gap-4"><Notice title="Ainda não há plantas" body="Você pode adicionar a primeira planta quando quiser. Os registros de todas as plantas aparecem aqui." /><div className="flex"><LgButton kind="secondary" label="Adicionar planta" href={routes.newPlant()} /></div></div>)
           : !cards.length ? (
             // E11: vazio.
-            <div className="flex max-w-[600px] flex-col gap-[14px]">
-              <PanelCard label="Nenhuma planta">
-                <div className="flex items-center gap-3">
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <span className="flex shrink-0 flex-col items-center" aria-hidden><img src="/figma/phase-germination.svg" alt="" width={34} height={42} /><span className="font-label text-xs leading-4 text-display">GÉRMEN</span></span>
-                  <p className="text-[15px] leading-[21px] text-text">Nenhuma planta ainda. Cadastre a primeira para acompanhar fase, rega e registros.</p>
-                </div>
-                <div className="flex"><PanelButton label="Adicionar planta" href={routes.newPlant()} /></div>
-              </PanelCard>
+            <div className="flex max-w-[600px] flex-col gap-3">
+              <LgCard label="Nenhuma planta">
+                <CardTitle>Nenhuma planta</CardTitle>
+                <p className="type-text text-text">Nenhuma planta ainda. Cadastre a primeira para acompanhar fase, rega e registros.</p>
+                <CardFooter><LgButton label="Adicionar planta" href={routes.newPlant()} /></CardFooter>
+              </LgCard>
               {archivedRow}
             </div>
           ) : (
-            // Desktop (pedido do usuário, 12 nov): uma grade só, cartões com a mesma altura por linha.
-            <div className="flex flex-col gap-[14px] md:grid md:grid-cols-2 md:gap-5 lg:grid-cols-3">
-              {shown.map(c => <PlantPanel key={c.plant.id} {...c.props} large={cards.length === 1} />)}
-              {!shown.length && <p className="text-[15px] leading-[21px] text-text">Nenhuma planta neste filtro.</p>}
-              {limitCard}
-              {!atLimit && <AddCard href={routes.newPlant(growFilter ?? undefined)} label="Adicionar planta" hint="Os detalhes podem ser completados depois." />}
-              {archivedRow && <div className="flex flex-col md:col-span-2 lg:col-span-3">{archivedRow}</div>}
+            // W33: uma grade só, cartões com a mesma altura por linha; 3 colunas quando cabem cartões de ~360, como no Início.
+            // "Adicionar planta" é ação da página (no cabeçalho), não um cartão da grade.
+            <div className="@container">
+              <div className="grid gap-3 @min-[740px]:grid-cols-2 @min-[740px]:gap-6 @min-[1120px]:grid-cols-3">
+                {shown.map(c => <div key={c.plant.id} className="grid min-w-0"><PlantCard {...c.props} list={{ calendarHref: routes.plantDiary(c.plant.id) }} /></div>)}
+                {!shown.length && <p className="type-text text-text">Nenhuma planta neste filtro.</p>}
+                {limitCard}
+                {archivedRow && <div className="flex flex-col @min-[740px]:col-span-2 @min-[1120px]:col-span-3">{archivedRow}</div>}
+              </div>
             </div>
           )}
     </>

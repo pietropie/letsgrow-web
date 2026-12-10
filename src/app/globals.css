@@ -73,3 +73,52 @@ body {
 @utility pt-safe {
   padding-top: env(safe-area-inset-top);
 }
+
+/*
+ * UX item 30 · Padrões (Figma 2500:16): os 7 estilos de texto. Telas novas e correções usam só estes.
+ * H1 · Share Tech 28 | Título de cartão · Share Tech 16 caixa alta +0,5 | Rótulo, tag, slot · Share Tech 12 caixa alta +0,4
+ * Botão · Share Tech 16 caixa alta +0,6 | Destaque · Figtree SemiBold 16 | Texto · Figtree 14 | Dígito · Figtree Black 24/32/14
+ */
+@utility type-h1 {
+  font-family: var(--font-label);
+  font-size: 28px;
+  line-height: 32px;
+}
+@utility type-card-title {
+  font-family: var(--font-label);
+  font-size: 16px;
+  line-height: 20px;
+  letter-spacing: 0.5px;
+  text-transform: uppercase;
+}
+@utility type-label {
+  font-family: var(--font-label);
+  font-size: 12px;
+  line-height: 14px;
+  letter-spacing: 0.4px;
+  text-transform: uppercase;
+}
+@utility type-button {
+  font-family: var(--font-label);
+  font-size: 16px;
+  line-height: 20px;
+  letter-spacing: 0.6px;
+  text-transform: uppercase;
+}
+@utility type-strong {
+  font-family: var(--font-sans);
+  font-size: 16px;
+  line-height: 20px;
+  font-weight: 600;
+}
+@utility type-text {
+  font-family: var(--font-sans);
+  font-size: 14px;
+  line-height: 20px;
+}
+@utility type-digit {
+  font-family: var(--font-sans);
+  font-weight: 900;
+  font-size: 24px;
+  line-height: 28px;
+}

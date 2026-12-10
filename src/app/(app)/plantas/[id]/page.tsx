@@ -6,9 +6,7 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useState, type ReactNode } from "react";
 import { type PanelTone } from "@/components/grows/instruments";
-import { SegmentedDisplay } from "@/components/home/blocks";
-import { BobbyIcon } from "@/components/bobby-icon";
-import { CornerLink, Lamp, Marker, PanelButton, PanelCard, PanelTitle, type LampState } from "@/components/panel";
+import { CardFooter, CardTitle as StdTitle, GaugeM, GaugeRow, LgButton, LgCard, RowList, Tag, TitleAction } from "@/components/lg";
 import { PlantShopBlock } from "@/components/shop";
 import { NewEventPanel } from "@/components/plants/new-event-panel";
 import { RestorePlant, restoredNotice } from "@/components/plants/restore";
@@ -136,117 +134,115 @@ export default function PlantPage() {
     : fromBackend ? fromBackend.text : alert?.message ?? (last ? `Último registro: ${(eventTypeLabel[last.event_type] ?? "registro").toLowerCase()}, ${relative(last.event_date)?.toLowerCase()}.` : "Nenhum registro ainda. O primeiro registro ajuda o Bobby a acompanhar a planta.");
   const cover = s?.cover_image_url ?? null;
   const realPhoto = !!cover && cover === (s?.latest_photo_url ?? null);
-  const lamp: LampState = nextLabel ? "attention" : "ok";
   const growTemp = environmentMeasurement(grow?.env, "temperature"), growRh = environmentMeasurement(grow?.env, "humidity");
-  const rowLink = (title: string, body: string, href: string | null) => (
-    <li key={title} className="border-b border-stroke last:border-b-0">
-      <Link href={href ?? "#"} className="flex min-h-16 items-center gap-3 py-2.5 hover:bg-surface-high">
-        <span className="flex flex-1 flex-col gap-0.5"><span className="text-base leading-6 font-semibold text-text-primary">{title}</span><span className="text-sm leading-5 text-text-secondary">{body}</span></span>
-        <span aria-hidden className="text-text-primary">›</span>
-      </Link>
-    </li>
-  );
 
+  // Item 30 · lote 2 (W35 2504:1415): títulos e slots padrão, rodapé de 2 botões, mostradores M e a grade de Registros
+  // neutra (sem as 4 cores). A fase e a grade mantêm o desenho; só a moldura muda.
   const photoCard = (
-    <PanelCard label={name}>
-      <Link href={routes.plantPhotos(plant.id)} aria-label="Fotos da planta" className="flex h-[240px] items-center justify-center">
-        <img src={cover || summary?.strain_image_url || `/figma/plant-${plantIllustration(plant.id)}.png`} alt="" className={`h-[240px] w-full rounded-lg ${realPhoto ? "object-cover" : "object-contain"}`} />
+    <LgCard label={name} className="!h-auto">
+      <Link href={routes.plantPhotos(plant.id)} aria-label="Fotos da planta" className="relative flex h-[240px] items-center justify-center">
+        <img src={cover || summary?.strain_image_url || `/figma/plant-${plantIllustration(plant.id)}.png`} alt={realPhoto ? "" : "Imagem ilustrativa"} className={`h-[240px] w-full rounded-lg ${realPhoto ? "object-cover" : "object-contain"}`} />
+        {!realPhoto && <span className="absolute bottom-1 left-1"><Tag>Ilustrativa</Tag></span>}
       </Link>
-      {!realPhoto && <p className="text-sm text-text-muted">Imagem ilustrativa</p>}
-      <div className="flex items-center gap-2.5"><Lamp state={lamp} /><h1 id="plant-name" className="font-label text-2xl leading-7 text-text-primary">{name}</h1></div>
-      <div className="flex flex-wrap gap-1.5">{tags.filter(([label]) => label).map(([label]) => <Marker key={label}>{label}</Marker>)}</div>
-    </PanelCard>
+      <h1 id="plant-name" className="type-h1 text-display">{name}</h1>
+      <div className="flex flex-wrap gap-1.5">{tags.filter(([label]) => label).map(([label]) => <Tag key={label}>{label}</Tag>)}</div>
+    </LgCard>
   );
   const growCard = grow && (
-    <PanelCard label={`Ambiente ${grow.name}`}>
-      <PanelTitle divider lamp={growTemp.value == null && growRh.value == null ? "none" : "ok"} right={<CornerLink href={routes.growPanel(grow.id)}>Abrir painel</CornerLink>}>{grow.name}</PanelTitle>
-      <div className="flex flex-wrap items-center gap-2">
-        <SegmentedDisplay size="small" value={growTemp.value == null ? null : Math.round(growTemp.value)} unit="°" label="Temperatura do ambiente" />
-        <SegmentedDisplay size="small" value={growRh.value == null ? null : Math.round(growRh.value)} unit="%" label="Umidade do ambiente" />
-        {(() => { const m = readingMarker(growTemp.value != null ? growTemp : growRh, null); return <Marker tone={m.tone}>{m.text}</Marker>; })()}
-      </div>
-    </PanelCard>
+    <LgCard label={`Ambiente ${grow.name}`} className="!h-auto">
+      <StdTitle right={<TitleAction href={routes.growPanel(grow.id)}>Abrir painel</TitleAction>}>{grow.name}</StdTitle>
+      <GaugeRow>
+        <GaugeM label="Temperatura" value={growTemp.value == null ? null : Math.round(growTemp.value)} unit="°" caption={growTemp.value == null ? "Sem leitura" : readingMarker(growTemp, null).text} />
+        <GaugeM label="Umidade" value={growRh.value == null ? null : Math.round(growRh.value)} unit="%" caption={growRh.value == null ? "Sem leitura" : readingMarker(growRh, null).text} />
+      </GaugeRow>
+    </LgCard>
   );
   const nextCard = (
-    <PanelCard label="Próxima ação">
-      <PanelTitle right={nextLabel ? (nextHref ? <Link href={nextHref} className="hover:opacity-80"><Marker tone="light">{nextLabel}</Marker></Link> : <Marker tone="light">{nextLabel}</Marker>) : <Marker>Nada pendente</Marker>}>Próxima ação</PanelTitle>
-      <p className="text-[15px] leading-[21px] text-text">{base}</p>
-      <div className="flex gap-2.5">
-        <PanelButton kind="clear" label="Bobby" href={routes.bobbyWith({ plantId: plant.id })} />
-        {add && <PanelButton label="Registrar" onClick={() => setRecording(true)} />}
-      </div>
-    </PanelCard>
+    <LgCard label="Próxima ação" className="!h-auto">
+      <StdTitle right={interval ? <Tag>Base: diário</Tag> : undefined}>Próxima ação</StdTitle>
+      {nextLabel ? (nextHref ? <Link href={nextHref} className="self-start hover:opacity-80"><Tag tone="action">{nextLabel}</Tag></Link> : <Tag tone="action">{nextLabel}</Tag>) : <Tag>Nada pendente</Tag>}
+      <p className="type-text text-text">{base}</p>
+      <CardFooter>
+        <LgButton kind="secondary" label="Bobby" href={routes.bobbyWith({ plantId: plant.id })} />
+        {add && <LgButton label="Registrar" onClick={() => setRecording(true)} />}
+      </CardFooter>
+    </LgCard>
   );
   const phaseCard = (
-    <PanelCard label="Fase">
-      <div className="flex items-center justify-between"><h2 className="font-label text-lg text-display uppercase">Fase</h2><Link href={routes.plantInfo(plant.id)} aria-label="Editar fase" className="flex h-10 w-10 items-center justify-center rounded-lg hover:bg-bg"><img src="/figma/edit.svg" alt="" /></Link></div>
+    <LgCard label="Fase" className="!h-auto">
+      <StdTitle right={phaseDays != null ? <Tag>{expected ? `Dia ${phaseDays} de ${expected}` : `Dia ${phaseDays}`}</Tag> : undefined}>Fase</StdTitle>
       <div className="flex items-stretch gap-2">
-        <div className="flex min-w-[53px] flex-col items-center justify-center">{icon && <img src={`/figma/phase-${icon}.svg`} alt="" />}<span className="text-sm text-display">{icon ? PHASE_ICON_LABEL[icon] : PHASE_SHORT[plant.current_phase] ?? "—"}</span></div>
-        <div className="flex w-[55px] flex-col items-center justify-center gap-0.5 rounded-lg border border-display py-1"><span className="text-sm">TEMPO</span><span className="h-px self-stretch bg-stroke" /><span className="text-[26px] leading-[31px] font-black text-display">{phaseDays ?? "—"}</span><span className="text-sm">{phaseDays === 1 ? "dia" : "dias"}</span></div>
+        <div className="flex min-w-[53px] flex-col items-center justify-center">{icon && <img src={`/figma/phase-${icon}.svg`} alt="" />}<span className="type-text text-display">{icon ? PHASE_ICON_LABEL[icon] : PHASE_SHORT[plant.current_phase] ?? "—"}</span></div>
+        <div className="flex w-[55px] flex-col items-center justify-center gap-0.5 rounded-lg border border-display py-1"><span className="type-text">TEMPO</span><span className="h-px self-stretch bg-stroke" /><span className="text-[26px] leading-[31px] font-black text-display">{phaseDays ?? "—"}</span><span className="type-text">{phaseDays === 1 ? "dia" : "dias"}</span></div>
         <div className="flex flex-1 flex-col items-center gap-1 overflow-hidden rounded-lg border border-display">
-          <div className="flex gap-1 pt-1.5 text-sm"><span>DIAS</span><span>{expected ? `${phaseDays} de ${expected}` : "sem estimativa"}</span></div>
+          <div className="type-text flex gap-1 pt-1.5"><span>DIAS</span><span>{expected ? `${phaseDays} de ${expected}` : "sem estimativa"}</span></div>
           <span className="h-px self-stretch bg-stroke" />
           <div className="flex flex-wrap justify-center gap-[3px] px-1 pb-1.5" aria-hidden>{Array.from({ length: 28 }, (_, i) => <span key={i} className="h-[9px] w-[9px] rounded-full" style={{ background: expected && phaseDays && i < Math.round((phaseDays / expected) * 28) ? v("display") : v("stroke-soft") }} />)}</div>
         </div>
       </div>
-      <div className="flex flex-wrap items-center gap-2">
-        {next && <p className="flex flex-1 items-center gap-1.5"><span className={tech}>PRÓXIMA FASE:</span><Marker tone="light">{phases[next]?.label}</Marker></p>}
-        <div className="flex"><PanelButton kind="clear" label="Ver diário" href={diaryHref} /></div>
-      </div>
       <div className="flex flex-wrap gap-1.5">
-        {plant.germination_date && <><Marker>Germinou {ddmm(plant.germination_date)}</Marker><Marker>{dayCount(lifeDays!)} de vida</Marker></>}
-        <Marker>No app: {dayCount(appDays)}</Marker>
+        {next && <Tag tone="action">Próxima fase: {phases[next]?.label}</Tag>}
+        {plant.germination_date && <><Tag>Germinou {ddmm(plant.germination_date)}</Tag><Tag>{dayCount(lifeDays!)} de vida</Tag></>}
+        <Tag>No app: {dayCount(appDays)}</Tag>
       </div>
-    </PanelCard>
+      <CardFooter>
+        <LgButton kind="secondary" label="Ver diário" href={diaryHref} />
+        {/* "MUDAR FASE →" faz o que o lápis da Fase fazia: abre as informações da planta. */}
+        <LgButton label="Mudar fase" href={routes.plantInfo(plant.id)} />
+      </CardFooter>
+    </LgCard>
   );
   const linksCard = (
-    <PanelCard label="Diário e arquivo">
-      <ul className="-my-1 flex flex-col">
-        {rowLink("Diário completo", `${events.length} ${events.length === 1 ? "registro" : "registros"} desta planta.`, diaryHref)}
-        {rowLink("Fotos da planta", photos.count ? `${photos.count} ${photos.count === 1 ? "imagem" : "imagens"} no histórico` : "Nenhuma imagem no histórico", routes.plantPhotos(plant.id))}
-        {rowLink(add ? "Marcar como colhida ou arquivar" : "Informações da planta", add ? "Nas informações da planta. O histórico continua disponível." : "Detalhes opcionais · editar", routes.plantInfo(plant.id))}
-      </ul>
-    </PanelCard>
+    <LgCard label="Mais" className="!h-auto">
+      <StdTitle>Mais</StdTitle>
+      <RowList rows={[
+        { title: "Diário completo", body: `${events.length} ${events.length === 1 ? "registro" : "registros"} desta planta.`, href: diaryHref },
+        { title: "Fotos da planta", body: photos.count ? `${photos.count} ${photos.count === 1 ? "imagem" : "imagens"} no histórico` : "Nenhuma imagem no histórico", href: routes.plantPhotos(plant.id) },
+        { title: add ? "Marcar como colhida ou arquivar" : "Informações da planta", body: add ? "O histórico continua disponível." : "Detalhes opcionais · editar", href: routes.plantInfo(plant.id) },
+      ]} />
+    </LgCard>
   );
+  const neutral = v("bg");
   const recordsCard = (
-    <PanelCard label="Registros">
-      <div className="flex items-center justify-between"><h2 className="font-label text-lg text-display uppercase">Registros</h2><Link href={diaryHref} aria-label="Abrir diário" className="flex h-10 w-10 items-center justify-center rounded-lg hover:bg-bg"><img src="/figma/edit.svg" alt="" /></Link></div>
+    <LgCard label="Registros" className="!h-auto">
+      <StdTitle right={<Tag>{week} na semana</Tag>}>Registros</StdTitle>
       <div className="flex items-center gap-1.5">
-        <Metric title="REGA" icon={<img src="/figma/watering.svg" alt="" />} value={watering?.water_volume_ml != null ? `${watering.water_volume_ml}ml` : "—"} note={relative(watering?.event_date) ?? "SEM REGISTRO"} tone={watering ? v("source-highlight") : v("bg")} />
+        <Metric title="REGA" icon={<img src="/figma/watering.svg" alt="" />} value={watering?.water_volume_ml != null ? `${watering.water_volume_ml}ml` : "—"} note={relative(watering?.event_date) ?? "SEM REGISTRO"} tone={neutral} />
         <span className="w-px self-stretch bg-stroke" />
-        <Metric title="NUTRI" icon={<img src="/figma/fert.svg" alt="" />} value={feeding?.ppm != null ? `${feeding.ppm}ppm` : "—"} note={relative(feeding?.event_date) ?? "SEM REGISTRO"} tone={feeding ? v("source-highlight") : v("bg")} />
+        <Metric title="NUTRI" icon={<img src="/figma/fert.svg" alt="" />} value={feeding?.ppm != null ? `${feeding.ppm}ppm` : "—"} note={relative(feeding?.event_date) ?? "SEM REGISTRO"} tone={neutral} />
       </div>
       <div className="h-px bg-stroke" />
       <div className="flex items-center gap-1.5">
-        <Metric title="VPD" icon={<img src="/figma/light.svg" alt="" width={37} height={35} />} value="—" note="SEM LEITURA" tone={v("bg")} />
+        <Metric title="VPD" icon={<img src="/figma/light.svg" alt="" width={37} height={35} />} value="—" note="SEM LEITURA" tone={neutral} />
         <span className="w-px self-stretch bg-stroke" />
-        <Metric title="AMBIENTE" icon={<img src="/figma/temperature.svg" alt="" width={41} height={38} />} value={temperature != null ? `${Math.round(temperature)}º C` : "—"} note={humidity != null ? `${Math.round(humidity)}% UR` : "SEM LEITURA"}
-          tone={humidity != null ? v("state-stable") : v("bg")} valueTone={temperature != null ? v("state-alert") : v("bg")} />
+        <Metric title="AMBIENTE" icon={<img src="/figma/temperature.svg" alt="" width={41} height={38} />} value={temperature != null ? `${Math.round(temperature)}º C` : "—"} note={humidity != null ? `${Math.round(humidity)}% UR` : "SEM LEITURA"} tone={neutral} />
       </div>
-      <div className="flex flex-wrap gap-1.5"><Marker>{week} {week === 1 ? "registro" : "registros"} na semana</Marker>{last && <Marker>Último: {dayMonthTime(last.event_date, " ")}</Marker>}</div>
-      {add && <div className="flex"><PanelButton kind="clear" label="Novo registro" onClick={() => setRecording(true)} /></div>}
-    </PanelCard>
+      {last && <div className="flex flex-wrap gap-1.5"><Tag>Último: {dayMonthTime(last.event_date, " ")}</Tag></div>}
+      <CardFooter>
+        <LgButton kind="secondary" label="Diário" href={diaryHref} />
+        {add && <LgButton label="Novo registro" onClick={() => setRecording(true)} />}
+      </CardFooter>
+    </LgCard>
   );
   const bobbyCard = (
-    <PanelCard tone="bobby" label="Acompanhamento do Bobby">
-      <div className="flex items-center gap-2"><BobbyIcon size={28} className="shrink-0 text-display" /><h2 className="font-label text-lg leading-6 text-display">Acompanhamento do Bobby</h2></div>
-      <p className="text-[15px] leading-[21px] text-text">{alert?.message ?? tip.data?.tip ?? "Nenhuma observação retornada para esta planta. Você pode conversar sobre os registros com o Bobby."}</p>
-      <div className="flex gap-2.5">
-        <PanelButton kind="clear" label="Ver observação" href={routes.bobbyObservation(plant.id)} />
-        <PanelButton kind="clear" label="Bobby" href={routes.bobbyWith({ plantId: plant.id })} />
-      </div>
-    </PanelCard>
+    <LgCard tone="bobby" label="Acompanhamento do Bobby" className="!h-auto">
+      <StdTitle>Acompanhamento do Bobby</StdTitle>
+      <p className="type-text text-text">{alert?.message ?? tip.data?.tip ?? "Nenhuma observação retornada para esta planta. Você pode conversar sobre os registros com o Bobby."}</p>
+      <CardFooter>
+        <LgButton kind="secondary" label="Ver registro" href={routes.bobbyObservation(plant.id)} />
+        {add ? <LgButton label="Registrar" onClick={() => setRecording(true)} /> : <LgButton label="Bobby" href={routes.bobbyWith({ plantId: plant.id })} />}
+      </CardFooter>
+    </LgCard>
   );
 
-  // W6p: foto e ambiente | próxima ação, fase e diário | registros e Bobby. Celular (D2): a mesma ordem, empilhada.
+  // W35: 2 colunas — a planta, a próxima ação e o ambiente | fase, registros, Bobby e "Mais". Celular (A35): empilhado.
   return (
     <>
       <BackLink fallback={routes.plants()} />
       {restoreBar}
-      <div className="flex flex-col gap-[14px] lg:grid lg:grid-cols-3 lg:items-start lg:gap-5">
-        <div className="flex flex-col gap-[14px] lg:gap-5">{photoCard}{growCard}</div>
-        <div className="flex flex-col gap-[14px] lg:gap-5">{nextCard}{phaseCard}<PlantShopBlock plantId={plant.id} />{linksCard}</div>
-        <div className="flex flex-col gap-[14px] lg:gap-5">{recordsCard}{bobbyCard}</div>
+      <div className="flex flex-col gap-3 lg:grid lg:grid-cols-2 lg:items-start lg:gap-6">
+        <div className="flex flex-col gap-3 lg:gap-6">{photoCard}{nextCard}{growCard}</div>
+        <div className="flex flex-col gap-3 lg:gap-6">{phaseCard}{recordsCard}{bobbyCard}<PlantShopBlock plantId={plant.id} />{linksCard}</div>
       </div>
       {panel}
     </>

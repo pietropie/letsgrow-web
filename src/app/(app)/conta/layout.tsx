@@ -2,9 +2,9 @@
 
 import { usePathname } from "next/navigation";
 import { useState } from "react";
-import { PanelButton } from "@/components/panel";
+import { LgButton, PageHeading } from "@/components/lg";
 import { ShopEntry } from "@/components/shop";
-import { ActionRow, ConfirmDialog, PageTitle } from "@/components/ui";
+import { ActionRow, ConfirmDialog } from "@/components/ui";
 import { AccountPlanCard, AccountProfile, RowGroup, useAccountPlan } from "@/components/plan-card";
 import { useNotificationPreferences } from "@/lib/account";
 import { useGrows } from "@/lib/hooks";
@@ -43,19 +43,21 @@ function AccountMenu({ wide }: { wide: boolean }) {
   const at = (href: string) => path === href || path.startsWith(`${href}/`);
   const plan = useAccountPlan(exploring);
   const planActive = at(routes.credits()) || at(routes.plans());
-  // W4p: em 3 colunas na raiz (perfil e plano | Configurações | Ajuda, Neste aparelho e Sair); empilhado nas internas.
-  // Desktop: as três colunas terminam na mesma altura (o último cartão de cada uma cresce; pedido do usuário, 12 nov).
-  const col = wide ? "contents lg:flex lg:flex-col lg:gap-5 lg:[&>section:last-of-type]:flex-1" : "contents";
+  // W31 (item 30, lote 1): 2 colunas na raiz — perfil, plano e "Sair da conta" | Configurações e Ajuda (e os extras);
+  // empilhado nas internas. "Sair da conta" é ação da página, não de cartão: ocupa a largura da coluna.
+  const col = wide ? "contents md:flex md:flex-col md:gap-6" : "contents";
+  const signOut = <div className="flex"><LgButton kind="secondary" label="Sair da conta" onClick={() => setConfirm(true)} /></div>;
   return (
     <>
-      <PageTitle>Minha conta</PageTitle>
-      <div className={wide ? "flex flex-col gap-4 lg:grid lg:grid-cols-3 lg:gap-5" : "flex flex-col gap-4"}>
+      <PageHeading>Minha conta</PageHeading>
+      <div className={wide ? "flex flex-col gap-3 md:grid md:grid-cols-[minmax(0,1fr)_minmax(0,2fr)] md:items-start md:gap-6" : "flex flex-col gap-3"}>
         <div className={col}>
           <AccountProfile name={me?.full_name?.trim() || null} email={me?.email ?? null} exploring={exploring} />
           {/* "Créditos e plano" fica acessível em qualquer modo (82bdf5e): a linha simples enquanto o cartão carrega ou se falhar. */}
           {plan
             ? <AccountPlanCard planName={plan.planName} view={plan.view} active={planActive} playUrl={plan.playUrl} />
             : <ActionRow title="Créditos e plano" body="Saldo, renovação e histórico de uso." href={routes.credits()} active={planActive} />}
+          {wide && signOut}
         </div>
         <div className={col}>
           <RowGroup title="Configurações" rows={exploring
@@ -65,8 +67,6 @@ function AccountMenu({ wide }: { wide: boolean }) {
               { title: "Contexto do Bobby", body: "Revise ou esqueça preferências.", href: routes.bobbyMemory() },
               { title: "Privacidade e dados", body: "Veja como suas informações são usadas.", href: routes.accountData(), active: at(routes.accountData()) },
             ]} />
-        </div>
-        <div className={col}>
           <RowGroup title="Ajuda" rows={[
             { title: "Ajuda e suporte", body: "Entenda o serviço ou relate um problema.", href: routes.support(), active: at(routes.support()) },
             { title: "Entender os créditos", body: "O que é incluído e o que pode ser cobrado.", href: routes.creditHelp(), active: at(routes.creditHelp()) },
@@ -76,7 +76,7 @@ function AccountMenu({ wide }: { wide: boolean }) {
           {!exploring && <ShopEntry point="account_entry" body="Equipamento e insumo pelo que falta no seu cultivo." />}
           {/* Só na web: abrir como app, a partir da tela inicial do iPhone. */}
           <RowGroup title="Neste aparelho" rows={[{ title: "Usar como app no iPhone", body: "Adicione o LetsGrow à Tela de Início.", href: routes.install() }]} />
-          <div className="flex"><PanelButton kind="clear" label="Sair da conta" onClick={() => setConfirm(true)} /></div>
+          {!wide && signOut}
         </div>
       </div>
       <ConfirmDialog open={confirm} title="Sair da conta" message="Deseja encerrar a sessão?" confirm="Sair" destructive onConfirm={logout} onCancel={() => setConfirm(false)} />

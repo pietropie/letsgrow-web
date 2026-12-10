@@ -2,10 +2,11 @@
 
 import { useQueries, useQuery } from "@tanstack/react-query";
 import { useState, useSyncExternalStore } from "react";
-import { ClimateCard, HomeGreeting, SkeletonCard } from "@/components/home/blocks";
-import { AttentionPanel, BobbyPanel, EmptyPlantsPanel, EnvPanel, PlantPanel } from "@/components/home/panel-home";
+import { HomeGreeting, SkeletonCard } from "@/components/home/blocks";
+import { AttentionCardStd, BobbyCardStd, ClimateCardStd, EnvCard, PlantCard } from "@/components/home/home-cards";
+import { BobbyPanel, EmptyPlantsPanel } from "@/components/home/panel-home";
+import { CardTitle, LgCard, TitleAction } from "@/components/lg";
 import { PlanTag } from "@/components/home/plan-tag";
-import { CornerLink, PanelCard, PanelTitle } from "@/components/panel";
 import { GrowPicker, GrowPlaceFlow, type PlaceMode } from "@/components/home/place-flow";
 import { InstallBanner } from "@/components/install-banner";
 import { useUsage } from "@/lib/usage-client";
@@ -21,7 +22,7 @@ import { useActivePlants, useBobAlerts, useDailyBrief, useGrow, useGrows, useMin
 import { routes } from "@/lib/routes";
 import { useMe } from "@/lib/session-client";
 import { phases } from "@/shared/constants/theme";
-import { attentionItems, climateFooter, compareClimate, greetingDate, growChoiceLine, outdoorLine, pickGrow, stamp, tipBasis, weatherCard, weatherIcon, whole, type AttentionItem, type Weather } from "@/shared/lib/homeClimate";
+import { attentionItems, compareClimate, greetingDate, growChoiceLine, outdoorLine, pickGrow, stamp, weatherCard, whole, type AttentionItem, type Weather } from "@/shared/lib/homeClimate";
 import { environmentMeasurement } from "@/shared/lib/measurements";
 import { phaseDay } from "@/shared/lib/phaseDay";
 import { plantDisplayName } from "@/shared/lib/plantIdentity";
@@ -91,8 +92,6 @@ export default function HomePage() {
   const planTag = band && planName ? <PlanTag view={planTagView(planName, normalizePlan(rec!.current_plan), band)} usageHref={routes.credits()} /> : null;
   const greeting = <HomeGreeting name={name} date={today} grow={activeGrows.length > 1 ? grow?.name : null} onPickGrow={() => setPicker(true)} tag={planTag} />;
   const left = conversationsLine(usage);
-  const unlimitedBobby = usage?.mode === "unlimited";
-  const footer = `O resumo é gerado uma vez por dia e não gasta conversas.${unlimitedBobby ? "" : " Cada pergunta enviada gasta uma."}`;
 
   // N4 (Figma 2406:21946) — nada cadastrado ainda: conhecer sem pressão.
   if (!grows.isPending && !grows.isError && !activeGrows.length && plants.isSuccess && !plants.data.length) {
@@ -170,54 +169,54 @@ export default function HomePage() {
   const q = usage?.queries;
   const meter = q && q.total != null && usage?.mode !== "unlimited" ? { used: q.used, total: q.total, text: left?.text ?? "" } : null;
 
-  // Ambiente no painel (item 23b): lâmpada, mostradores com o marcador da origem ou "fora da faixa", luz e contagens.
-  // Ambiente no painel (item 23b), com a mesma regra da lista de Ambientes.
-  const envPanel = <EnvPanel {...growPanelProps({ grow: { ...grow, ...(detail ?? {}) }, plantCount: growPlants.length, items: attention.items, minute })} />;
+  // Item 30 (W30): os cartões usam as peças de components/lg.tsx.
+  const envPanel = <EnvCard {...growPanelProps({ grow: { ...grow, ...(detail ?? {}) }, plantCount: growPlants.length, items: attention.items, minute })} />;
+  const compareRows = w && !outdoor ? compareClimate({ t: w.temperature, rh: w.humidity }, { t: temperature.value, rh: humidity.value }) : null;
   const climate = (
-    <ClimateCard
-      state={state} growName={grow.name} outdoor={outdoor} place={place}
-      weather={w ? { t: whole(w.temperature), rh: whole(w.humidity), icon: weatherIcon(w), condition: w.weather_description, line: outdoorLine(w) } : null}
+    <ClimateCardStd
+      state={state} growName={grow.name} outdoor={outdoor}
+      placeTag={[place, state === "ok" ? stamp(w?.fetched_at) : null].filter(Boolean).join(" · ") || null}
+      weather={w ? { t: whole(w.temperature), rh: whole(w.humidity), condition: w.weather_description, range: outdoorLine(w) || null } : null}
       inside={{ t: temperature.value, rh: humidity.value, tag: insideTag }}
-      compare={w && !outdoor ? compareClimate({ t: w.temperature, rh: w.humidity }, { t: temperature.value, rh: humidity.value }) : null}
-      tip={tip ? { title: tip.title, text: tip.body, basis: tipBasis(tip.sources) } : null}
-      footer={climateFooter({ fetchedAt: w?.fetched_at, inside: !outdoor && (temperature.value != null || humidity.value != null) ? { source: insideRef.source, observedAt: insideRef.observed_at } : null, tip: !!tip })}
+      compare={[compareRows?.temperature?.tag, compareRows?.humidity?.tag].filter((x): x is string => !!x)}
+      tip={tip ? tip.title : null}
       onLocate={() => setPlaceMode("locate")} onSearch={() => setPlaceMode("city")}
       onChangePlace={() => setPlaceMode("place")} onRetry={() => void weather.refetch()}
       readingHref={routes.growReading(grow.id)}
-      askTipHref={tip ? routes.bobbyAsk(tip.cta_prompt || tip.title, { grow_id: grow.id }) : null} />
+      bobbyHref={tip ? routes.bobbyAsk(tip.cta_prompt || tip.title, { grow_id: grow.id }) : routes.bobbyDraft(`Como o clima lá fora afeta a ${grow.name}?`, { grow_id: grow.id })} />
   );
 
-  // Desktop em linhas (pedido do usuário, 12 nov: "tá muito bagunçado"): o plano e a atenção em faixas largas; plantas,
-  // ambiente e clima lado a lado, com a mesma altura em cada linha; o Bobby na largura toda, com as sugestões em colunas.
-  // Celular (I1): plano, atenção, plantas, Bobby, clima e ambiente, pela ordem (order-*).
+  // W30 (item 30): linha 1 com planta, ambiente e clima em 3 colunas iguais; linha 2 com a atenção (2 colunas) e o Bobby.
+  // Celular (A30): planta, ambiente, clima, atenção e Bobby, nessa ordem. Vão de 24 entre os cartões no desktop, 12 no celular.
   return (
     <>
       {greeting}
       <InstallBanner />
-      <div className="flex flex-col gap-[14px] lg:grid lg:grid-cols-3 lg:gap-5">
-        {attention.total > 0 && <div className="order-2 lg:col-span-3 lg:order-none"><AttentionPanel wide items={attention.items} total={attention.total} hrefOf={attentionHref} /></div>}
+      {/* Colunas pela largura do conteúdo (cartões do W30 têm ~360): 3 colunas a partir de 1120, 2 a partir de 740. */}
+      <div className="@container">
+      <div className="grid gap-3 @min-[740px]:grid-cols-2 @min-[740px]:gap-6 @min-[1120px]:grid-cols-3">
         {growPlants.length ? growPlants.map((plant, i) => (
-          <div key={plant.id} className="order-3 grid min-w-0 lg:order-none">
-            <PlantPanel header={{ title: growPlants.length === 1 ? "Sua planta" : `Suas plantas · ${growPlants.length}`, calendarHref: routes.plantsCalendar() }}
+          <div key={plant.id} className="grid min-w-0">
+            <PlantCard header={{ title: growPlants.length === 1 ? "Sua planta" : `Suas plantas · ${growPlants.length}`, calendarHref: routes.plantsCalendar() }}
               {...plantPanelProps({ plant, summary: summaryOf(plant.id), growName: grow.name, items: attention.items, hrefOf: attentionHref, diaryPhoto: photos[i]?.data?.[0]?.photo_urls?.[0] })} />
           </div>
         )) : (
-          <div className="order-3 grid lg:order-none">
-            <PanelCard label="Suas plantas">
-              <PanelTitle right={<CornerLink href={routes.plantsCalendar()}>Ver calendário</CornerLink>}>Suas plantas</PanelTitle>
-              <p className="text-[15px] leading-[21px] text-text">Nenhuma planta ativa neste ambiente.</p>
-            </PanelCard>
+          <div className="grid">
+            <LgCard label="Suas plantas">
+              <CardTitle right={<TitleAction href={routes.plantsCalendar()}>Ver calendário</TitleAction>}>Suas plantas</CardTitle>
+              <p className="type-text text-text">Nenhuma planta ativa neste ambiente.</p>
+            </LgCard>
           </div>
         )}
-        <div className="order-6 grid lg:order-none">{envPanel}</div>
-        <div className="order-5 grid lg:order-none">{climate}</div>
-        <div className="order-4 lg:col-span-3 lg:order-none">
-          <BobbyPanel wide title={b?.title || "Pergunte sobre o seu cultivo"} body={b?.body}
-            marker={b?.title ? "Resumo de hoje · feito com os seus registros" : "O resumo aparece quando houver registros"}
-            suggestionsTitle="Sugestões pelo que você registrou" suggestions={suggestions}
+        <div className="grid min-w-0">{envPanel}</div>
+        <div className="grid min-w-0">{climate}</div>
+        {attention.total > 0 && <div className="grid min-w-0 @min-[1120px]:col-span-2"><AttentionCardStd items={attention.items} total={attention.total} hrefOf={attentionHref} /></div>}
+        <div className={`grid min-w-0 @min-[740px]:col-span-2 ${attention.total > 0 ? "@min-[1120px]:col-span-1" : "@min-[1120px]:col-span-3"}`}>
+          <BobbyCardStd title={b?.title || "Pergunte sobre o seu cultivo"} body={b?.body} suggestions={suggestions}
             exhausted={out ? { text: `${out.title}. ${out.body}`, plansHref: rec?.plan_key ? routes.plans() : null } : null}
-            inputHref={routes.bobby()!} meter={meter} footer={footer} />
+            inputHref={routes.bobby()!} meter={meter} />
         </div>
+      </div>
       </div>
 
       <GrowPlaceFlow growId={grow.id} growName={grow.name} mode={placeMode} onClose={() => setPlaceMode(null)} />
