@@ -3,6 +3,7 @@
 import { usePathname } from "next/navigation";
 import { AgeConfirm } from "@/components/age-confirm";
 import { BottomTabs, SideNav } from "@/components/app-nav";
+import { OnboardingApply } from "@/components/onboarding/apply";
 import { Brand } from "@/components/ui";
 import { useLogout, useMe } from "@/lib/session-client";
 
@@ -28,6 +29,8 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
       </div>
       <BottomTabs />
       <AgeConfirm />
+      {/* Item 31: as respostas do onboarding viram o primeiro ambiente e a primeira planta, já com a conta. */}
+      <OnboardingApply />
     </div>
   );
 }

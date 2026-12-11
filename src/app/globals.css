@@ -122,3 +122,14 @@ body {
   font-size: 24px;
   line-height: 28px;
 }
+
+/* Onboarding animado (UX item 31): a pose entra com mola, o painel desliza, a fala aparece por palavra.
+   Com "reduzir movimento", tudo vira só um fade. */
+@keyframes ob-pop { from { opacity: 0; transform: scale(0.9) translateY(8px); } to { opacity: 1; transform: none; } }
+@keyframes ob-slide { from { opacity: 0; transform: translateX(16px); } to { opacity: 1; transform: none; } }
+@keyframes ob-fade { from { opacity: 0; } to { opacity: 1; } }
+@utility ob-pop { animation: ob-pop 520ms cubic-bezier(0.34, 1.56, 0.64, 1) both; }
+@utility ob-slide { animation: ob-slide 360ms ease-out both; }
+@media (prefers-reduced-motion: reduce) {
+  .ob-pop, .ob-slide { animation: ob-fade 200ms ease-out both; }
+}
