@@ -38,7 +38,7 @@ export type RecommendationView = {
   /** null: sem plano acima à venda, sem destaque. */
   highlight: null | {
     planKey: string;
-    tag: "RECOMENDADO PARA VOCÊ" | "PRÓXIMO PASSO";
+    tag: "RECOMENDADO PARA VOCÊ" | "PRÓXIMO PASSO" | "PLANO SELECIONADO";
     dark: boolean;
     reason: string;
     changes: { label: string; from: string | null; to: string; same: boolean }[];

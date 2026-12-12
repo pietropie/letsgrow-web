@@ -1,5 +1,6 @@
 "use client";
 
+import { useSearchParams } from "next/navigation";
 import { Suspense, useState } from "react";
 import { PLAN_NAMES } from "@/components/account";
 import { BackLink, Button, ButtonLink, ConfirmDialog, FormError, Notice, PageTitle, Spinner, UnavailableNotice } from "@/components/ui";
@@ -123,6 +124,9 @@ export default function PlansPage() {
 }
 
 function Plans() {
+  const searchParams = useSearchParams();
+  const requestedPlanParam = searchParams.get("plano");
+  const requestedPeriodParam = searchParams.get("periodo");
   const me = useMe().data;
   const plans = usePlanConfigs();
   const catalog = useBillingCatalog();
@@ -131,8 +135,11 @@ function Plans() {
   const flag = useFeatureFlag("plan_switch");
   const usage = useUsage();
   const recommendation = useRecommendation();
+  const [selectedPlanKey, setSelectedPlanKey] = useState<string | null>(
+    requestedPlanParam ? normalizePlan(requestedPlanParam) : null,
+  );
   const [method, setMethod] = useState<"card" | "pix">("card");
-  const [period, setPeriod] = useState<Period>("monthly");
+  const [period, setPeriod] = useState<Period>(requestedPeriodParam === "yearly" ? "yearly" : "monthly");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [confirmCancel, setConfirmCancel] = useState(false);
@@ -147,13 +154,36 @@ function Plans() {
   const rec = recommendation.status === "ok" ? recommendation.rec : null;
   const recPlan = rec?.plan_key ? all.find(p => p.plan_key === normalizePlan(rec.plan_key!)) : undefined;
   const view = rec && mine ? recommendationView(rec, usage.status === "ok" ? usage.usage : null, mine.label, recPlan?.label ?? null) : null;
+  const sellablePlans = all.filter(
+    p => p.plan_key !== "free" && p.plan_key !== currentKey && (periodPrice(catalog.data, p.plan_key, "monthly") || periodPrice(catalog.data, p.plan_key, "yearly")),
+  );
+  const explicitPlan = selectedPlanKey ? sellablePlans.find(p => p.plan_key === selectedPlanKey) : undefined;
+  const targetPlan = explicitPlan ?? recPlan;
+  const isExplicitOverride = !!explicitPlan && explicitPlan.plan_key !== recPlan?.plan_key;
   // Mensal e anual (pedido do usuário, 12 nov): o seletor só aparece quando o plano tem os dois no catálogo.
-  const monthly = recPlan && !byPlay ? periodPrice(catalog.data, recPlan.plan_key, "monthly") : null;
-  const yearly = recPlan && !byPlay ? periodPrice(catalog.data, recPlan.plan_key, "yearly") : null;
+  const monthly = targetPlan && !byPlay ? periodPrice(catalog.data, targetPlan.plan_key, "monthly") : null;
+  const yearly = targetPlan && !byPlay ? periodPrice(catalog.data, targetPlan.plan_key, "yearly") : null;
   const chosen: Period = period === "yearly" && yearly ? "yearly" : monthly ? "monthly" : yearly ? "yearly" : "monthly";
   const price = chosen === "yearly" ? yearly : monthly;
-  const saving = recPlan ? yearlySaving(catalog.data, recPlan.plan_key) : null;
-  const offer = view?.highlight && recPlan && price ? { plan: recPlan, price, highlight: view.highlight } : null;
+  const saving = targetPlan ? yearlySaving(catalog.data, targetPlan.plan_key) : null;
+  const highlight: RecommendationView["highlight"] = isExplicitOverride && targetPlan && mine
+    ? {
+        planKey: targetPlan.plan_key,
+        dark: false,
+        tag: "PLANO SELECIONADO",
+        reason: `Você escolheu o plano ${targetPlan.label}. Conclua no cartão ou no Pix para liberar agora.`,
+        changes: [
+          { label: "Plantas ao mesmo tempo", from: limit(mine.max_plants), to: limit(targetPlan.max_plants), same: mine.max_plants === targetPlan.max_plants },
+          { label: "Conversas com o Bobby / mês", from: limit(mine.ai_queries_per_month), to: limit(targetPlan.ai_queries_per_month), same: mine.ai_queries_per_month === targetPlan.ai_queries_per_month },
+          { label: "Ambientes", from: limit(mine.max_grows), to: limit(targetPlan.max_grows), same: mine.max_grows === targetPlan.max_grows },
+        ],
+        benefits: [
+          targetPlan.ai_queries_per_month == null ? "Consultas ilimitadas com o Bobby" : `Até ${targetPlan.ai_queries_per_month} consultas por mês com o Bobby`,
+          targetPlan.sensors_allowed ? "Integração com Hub, sensores e relés IoT" : "Diário completo, fotos, timer da luz e clima",
+        ],
+      }
+    : view?.highlight ?? null;
+  const offer = highlight && targetPlan && price ? { plan: targetPlan, price, highlight } : null;
 
   async function buy() {
     if (!offer) return;
@@ -195,6 +225,26 @@ function Plans() {
         {!offer && <FormError message={error} />}
 
         {view && mine && <UsageBlock view={view.usage} planLabel={mine.label} />}
+
+        {sellablePlans.length > 1 && !byPlay && (
+          <div role="radiogroup" aria-label="Escolher plano" className="flex flex-wrap self-start rounded-lg border border-display p-[3px]">
+            {sellablePlans.map(p => {
+              const active = targetPlan?.plan_key === p.plan_key;
+              return (
+                <button
+                  key={p.plan_key}
+                  type="button"
+                  role="radio"
+                  aria-checked={active}
+                  onClick={() => { setSelectedPlanKey(p.plan_key); setError(""); }}
+                  className={`font-label min-h-9 rounded-md px-3 text-sm uppercase cursor-pointer ${active ? "bg-display text-surface" : ""}`}
+                >
+                  {p.label}
+                </button>
+              );
+            })}
+          </div>
+        )}
 
         {offer && mine && (
           <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_380px] lg:items-start lg:gap-6">

@@ -7,6 +7,11 @@ const GUEST_ONLY = ["/boas-vindas", "/entrar", "/criar-conta"];
 
 export function proxy(request: NextRequest) {
   const { pathname, search } = request.nextUrl;
+  if (pathname === "/cultivo") {
+    const landing = new URL("/", process.env.LANDING_SITE_URL || "https://letsgrowapp.com.br");
+    landing.search = search;
+    return NextResponse.redirect(landing, 308);
+  }
   const signedIn = Boolean(request.cookies.get(REFRESH_COOKIE)?.value);
 
   if (!signedIn && !PUBLIC.includes(pathname)) {
@@ -16,7 +21,20 @@ export function proxy(request: NextRequest) {
     login.searchParams.set("de", pathname + search);
     return NextResponse.redirect(login);
   }
-  if (signedIn && GUEST_ONLY.includes(pathname)) return NextResponse.redirect(new URL("/", request.url));
+  if (signedIn && GUEST_ONLY.includes(pathname)) {
+    // Já logado vindo de um plano da landing (criar conta ou entrar): segue direto para o plano escolhido.
+    const params = request.nextUrl.searchParams;
+    const back = params.get("de");
+    const plan = params.get("plano");
+    let next = "/";
+    if (back && back.startsWith("/") && !back.startsWith("//")) next = back;
+    else if (plan && /^[a-z_]{1,32}$/.test(plan)) {
+      next = `/conta/planos?plano=${plan}&periodo=${params.get("periodo") === "yearly" ? "yearly" : "monthly"}`;
+    }
+    const target = new URL(next, request.url);
+    // "/\\site" vira "//site" no parser de URL: só segue se continuar no mesmo domínio.
+    return NextResponse.redirect(target.origin === request.nextUrl.origin ? target : new URL("/", request.url));
+  }
   return NextResponse.next();
 }
 

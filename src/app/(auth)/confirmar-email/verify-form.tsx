@@ -7,7 +7,7 @@ import { api, authAction } from "@/lib/api";
 import { codeError, localError, type EntryError } from "@/lib/entry";
 
 /** UX item 25: L4 (Figma 2431:24232), passo 2 de 2. Mesmo fluxo do mobile (verify-email.tsx); o e-mail vem do cadastro ou do login. */
-export function VerifyForm({ email }: { email: string }) {
+export function VerifyForm({ email, planKey = "", period = "monthly" }: { email: string; planKey?: string; period?: "monthly" | "yearly" }) {
   const router = useRouter();
   const [code, setCode] = useState("");
   const [loading, setLoading] = useState(false);
@@ -24,7 +24,7 @@ export function VerifyForm({ email }: { email: string }) {
     setLoading(true); setError(null); setResent(false);
     try {
       await authAction("verify-email", { email, code });
-      router.replace("/primeiro-acesso");
+      router.replace(planKey ? `/conta/planos?plano=${encodeURIComponent(planKey)}&periodo=${period}` : "/primeiro-acesso");
       router.refresh();
     } catch (err) {
       setError(codeError(err));
