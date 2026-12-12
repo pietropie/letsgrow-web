@@ -2,8 +2,8 @@ import { NextRequest, NextResponse } from "next/server";
 import { REFRESH_COOKIE } from "@/lib/server/session";
 
 /** Telas abertas sem sessão. Boas-vindas, entrar e criar conta mandam quem já entrou para o Início. */
-const PUBLIC = ["/boas-vindas", "/conhecer", "/conhecer/diario", "/conhecer/bobby", "/seus-dados", "/instalar", "/entrar", "/criar-conta", "/confirmar-email", "/esqueci-a-senha", "/nova-senha", "/termos", "/privacidade", "/excluir-conta", "/offline"];
-const GUEST_ONLY = ["/boas-vindas", "/entrar", "/criar-conta"];
+const PUBLIC = ["/boas-vindas", "/comecar", "/conhecer", "/conhecer/diario", "/conhecer/bobby", "/seus-dados", "/instalar", "/entrar", "/criar-conta", "/confirmar-email", "/esqueci-a-senha", "/nova-senha", "/termos", "/privacidade", "/excluir-conta", "/offline"];
+const GUEST_ONLY = ["/boas-vindas", "/comecar", "/entrar", "/criar-conta"];
 
 export function proxy(request: NextRequest) {
   const { pathname, search } = request.nextUrl;
