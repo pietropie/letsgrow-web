@@ -14,19 +14,22 @@ export function LgCard({ children, label, tone, className = "" }: { children: Re
   return <section aria-label={label} className={`flex h-full min-w-0 flex-col gap-3 rounded-2xl border border-stroke p-4 ${tone === "bobby" ? "bg-surface-bobby" : "bg-surface"} ${className}`}>{children}</section>;
 }
 
-/** Título de cartão (2500:32): altura 36, sem bolinha antes, linha de 1 embaixo, slot à direita alinhado ao centro. */
+/**
+ * Título de cartão (2500:32): altura fixa de 36 (com o respiro de 12 e a linha de 1 embaixo), sem bolinha antes, slot à
+ * direita centrado. A altura não depende do slot (ação "texto ›", tag ou vazio), para os divisores alinharem lado a lado.
+ */
 export function CardTitle({ children, right }: { children: ReactNode; right?: ReactNode }) {
   return (
-    <div className="flex min-h-9 items-center gap-2 border-b border-stroke pb-3">
+    <div className="flex h-9 shrink-0 items-center gap-2 border-b border-stroke pb-3">
       <h2 className="type-card-title min-w-0 flex-1 truncate text-display">{children}</h2>
-      {right}
+      {right && <div className="flex shrink-0 items-center">{right}</div>}
     </div>
   );
 }
 
-/** Slot direito · ação (2500:26): "texto ›", navega. */
+/** Slot direito · ação (2500:26): "texto ›", navega. A área de toque (36) sobra para fora, sem crescer o título. */
 export function TitleAction({ children, href, onClick, label }: { children: ReactNode; href?: string | null; onClick?: () => void; label?: string }) {
-  const cls = "type-label flex min-h-9 shrink-0 items-center gap-1 whitespace-nowrap text-display hover:underline cursor-pointer";
+  const cls = "type-label relative flex shrink-0 items-center gap-1 whitespace-nowrap text-display hover:underline cursor-pointer after:absolute after:-inset-x-1 after:-inset-y-[11px] after:content-['']";
   const body = <>{children}<span aria-hidden>›</span></>;
   if (href) return <Link href={href} aria-label={label} className={cls}>{body}</Link>;
   if (onClick) return <button type="button" onClick={onClick} aria-label={label} className={cls}>{body}</button>;
