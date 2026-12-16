@@ -22,7 +22,7 @@ export default async function WelcomePage({ searchParams }: { searchParams: Prom
       <ButtonLink secondary label="Conhecer o aplicativo" href="/conhecer" />
       <ButtonLink secondary label="Criar minha conta" href="/criar-conta" />
       <ButtonLink secondary label="Já tenho conta" href="/entrar" />
-      <ActionRow title="Site do LetsGrow" body="Conheça o app e receba novidades." href="/cultivo" />
+      <ActionRow title="Site do LetsGrow" body="Conheça o app e receba novidades." href="/cultivo" external />
       <ActionRow title="Dados e privacidade" body="Entenda antes de compartilhar." href="/seus-dados" />
     </EntryPage>
   );

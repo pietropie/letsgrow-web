@@ -80,7 +80,8 @@ export function UnavailableNotice({ body = "Esta área ainda não chegou à vers
   return <Notice white title="Ainda não disponível na web" body={body} />;
 }
 
-export function ActionRow({ title, body, href, onClick, active = false }: { title: string; body: string; href?: string; onClick?: () => void; active?: boolean }) {
+/** `external`: `href` sai do app (redireciona para outro domínio). Usa um <a> comum: sem prefetch nem busca client-side, que o navegador bloquearia por CORS. */
+export function ActionRow({ title, body, href, onClick, active = false, external = false }: { title: string; body: string; href?: string; onClick?: () => void; active?: boolean; external?: boolean }) {
   const inner = (
     <>
       <span className="flex flex-1 flex-col gap-1 text-left">
@@ -93,6 +94,7 @@ export function ActionRow({ title, body, href, onClick, active = false }: { titl
   );
   // `active`: a linha aberta ao lado, no mestre-detalhe do desktop (W19).
   const cls = `flex w-full items-center gap-3 rounded-xl border bg-surface p-4 hover:bg-surface-high active:opacity-80 cursor-pointer ${active ? "border-text-primary" : "border-border"}`;
+  if (href && external) return <a href={href} className={cls}>{inner}</a>;
   return href ? <Link href={href} aria-current={active ? "page" : undefined} className={cls}>{inner}</Link> : <button type="button" onClick={onClick} className={cls}>{inner}</button>;
 }
 
