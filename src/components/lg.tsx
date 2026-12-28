@@ -51,7 +51,7 @@ export function SectionLabel({ children }: { children: ReactNode }) {
 
 /** Botão (2500:42): altura 48, raio 10, Share Tech 16 caixa alta; o principal leva "→" e o secundário "›". */
 export function LgButton({ label, href, onClick, kind = "primary", disabled = false, ariaLabel }: { label: string; href?: string | null; onClick?: () => void; kind?: "primary" | "secondary"; disabled?: boolean; ariaLabel?: string }) {
-  const cls = `type-button flex h-12 min-w-0 flex-1 items-center justify-center gap-2 rounded-[10px] px-4 text-center ${kind === "primary"
+  const cls = `type-button flex h-12 min-w-0 flex-1 items-center justify-center gap-1.5 rounded-[10px] px-1 sm:gap-2 sm:px-4 text-center ${kind === "primary"
     ? "bg-primary text-surface hover:bg-primary-dark"
     : "border border-stroke bg-surface text-display hover:bg-surface-high"} ${disabled ? "pointer-events-none opacity-50" : "cursor-pointer"}`;
   const body = <><span className="truncate">{label}</span><span aria-hidden>{kind === "primary" ? "→" : "›"}</span></>;

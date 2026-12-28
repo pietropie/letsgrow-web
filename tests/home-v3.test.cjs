@@ -34,7 +34,7 @@ test('F4 limit with no plan above: only the mark; F5 unlimited: counts without b
   assert.equal(f4.offer, null)
   assert.equal(f4.meters[0].mark, 'limit')
   const f5 = h.planBandView(rec({ current_plan: 'grower_pro', plan_key: null, usage: { plants: { used: 6, total: 9999 }, grows: { used: 2, total: 9999 } }, changes: [] }), { mode: 'unlimited', period, queries: null, credits: null, near_limit: false, exhausted: false }, null)
-  assert.deepEqual(f5.meters.map(m => [m.value, m.fill]), [['6', null], ['2', null], ['sem limite', null]])
+  assert.deepEqual(f5.meters.map(m => [m.value, m.fill]), [['6', null], ['2', null], ['incluído', null]])
 })
 
 test('F6 credits mode: the third meter becomes Créditos', () => {

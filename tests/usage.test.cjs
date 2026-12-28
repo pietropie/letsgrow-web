@@ -89,7 +89,7 @@ test('unlimited without a counter (live API, Grower Pro): no number is made up',
   const v = u.meterView(live)
   assert.equal(v.center, null)
   assert.equal(v.title, 'BOBBY · CONSULTAS DE NOVEMBRO')
-  assert.equal(v.tag.label, 'SEM LIMITE')
+  assert.equal(v.tag, null) // item 33: o selo "Sem limites" saiu
   assert.equal(u.compactView(live), null)
   assert.equal(u.usageNotice(live), null)
 })

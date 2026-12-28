@@ -45,7 +45,7 @@ test('one limit, near limit only and no plan above', () => {
 
 test('unlimited targets and the Bobby row only with a monthly total', () => {
   const v = r.recommendationView({ ...F.R1, changes: [{ key: 'plants', from: 2, to: null }, { key: 'queries', from: 4, to: null }] }, { queries: { used: 12, total: null }, exhausted: false, near_limit: false }, 'Jardineiro', 'Grower Pro')
-  assert.deepEqual(v.highlight.changes.map(c => c.to), ['Sem limite', 'Sem limite'])
+  assert.deepEqual(v.highlight.changes.map(c => c.to), ['Sem limite', 'Incluído'])
   assert.equal(v.highlight.benefits[0], 'Cultive quantas genéticas quiser e compare')
   assert.equal(v.highlight.benefits.at(-1), 'Tudo do Jardineiro continua')
   assert.deepEqual(v.usage.rows.map(x => x.key), ['plants', 'grows'])
@@ -71,7 +71,7 @@ test('the reason text uses covers, not reasons; booleans and extra keys stay out
 test('top plan from the live API: totals of 9999 read as "sem limite", no highlight', () => {
   const live = { current_plan: 'grower_pro', plan_key: null, reasons: [], covers: [], usage: { plants: { used: 1, total: 9999 }, grows: { used: 1, total: 9999 } }, changes: [] }
   const v = r.recommendationView(live, { mode: 'unlimited', queries: null, exhausted: false, near_limit: false }, 'Grower Pro', null)
-  assert.deepEqual(v.usage.rows.map(x => [x.label, x.value, x.fill]), [['Plantas', '1 · sem limite', 0], ['Bobby neste mês', 'Sem limite', 0], ['Ambientes', '1 · sem limite', 0]])
+  assert.deepEqual(v.usage.rows.map(x => [x.label, x.value, x.fill]), [['Plantas', '1 · sem limite', 0], ['Bobby neste mês', 'Incluído', 0], ['Ambientes', '1 · sem limite', 0]])
   assert.equal(v.usage.conclusion, 'O Grower Pro não tem limite de plantas, ambientes nem do Bobby.')
   assert.equal(v.highlight, null)
   const paid = r.recommendationView({ ...live, current_plan: 'jardineiro', usage: { plants: { used: 1, total: 2 }, grows: { used: 1, total: 1 } } }, { mode: 'queries', queries: { used: 1, total: 4 }, exhausted: false, near_limit: false }, 'Jardineiro', null)

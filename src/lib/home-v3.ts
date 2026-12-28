@@ -20,7 +20,8 @@ export type BandUsage = {
 
 const MONTH_SHORT = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
 export const shortDay = (date: string | null | undefined) => { const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(date ?? ""); return m ? `${Number(m[3])} ${MONTH_SHORT[Number(m[2]) - 1]}` : null; };
-const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+/** "1 240 créditos": milhar com espaço, como no Figma dos créditos. */
+const plural = (n: number, one: string, many: string) => `${String(n).replace(/\B(?=(\d{3})+(?!\d))/g, " ")} ${n === 1 ? one : many}`;
 const join = (items: string[]) => (items.length < 2 ? items.join("") : `${items.slice(0, -1).join(", ")} e ${items.at(-1)}`);
 const UNLIMITED = 9999;
 const unlimited = (n: number | null | undefined) => n == null || n >= UNLIMITED;
@@ -52,7 +53,7 @@ export function planBandView(rec: Rec, usage: BandUsage, recommendedLabel: strin
     bobby = { label: "BOBBY NO MÊS", value: `${q.used} de ${q.total}`, fill: q.total ? Math.min(1, q.used / q.total!) : 1,
       mark: usage.exhausted ? "out" : usage.near_limit ? "near" : null, detail: renews ? `renova ${renews}` : null, seg: { used: q.used, total: q.total! } };
   } else {
-    bobby = { label: "BOBBY NO MÊS", value: "sem limite", fill: null, mark: null, detail: null, seg: null };
+    bobby = { label: "BOBBY NO MÊS", value: "incluído", fill: null, mark: null, detail: null, seg: null };
   }
 
   const q = usage?.queries;
@@ -66,7 +67,7 @@ export function planBandView(rec: Rec, usage: BandUsage, recommendedLabel: strin
     if (rec.covers.includes("plants_limit")) { const n = to("plants"); if (n !== undefined) parts.push(unlimited(n) ? "plantas sem limite" : plural(n!, "planta", "plantas")); }
     if (rec.covers.includes("grows_limit")) { const n = to("grows"); if (n !== undefined) parts.push(unlimited(n) ? "ambientes sem limite" : plural(n!, "ambiente", "ambientes")); }
     if (rec.covers.some(r => r === "queries_limit" || r === "queries_near_limit" || r === "credits_exhausted")) {
-      const n = to("queries"); if (n !== undefined) parts.push(n == null ? "conversas com o Bobby sem limite" : `${plural(n, "conversa", "conversas")} com o Bobby por mês`);
+      const n = to("queries"); if (n !== undefined) parts.push(n == null ? "mais conversas com o Bobby" : `${plural(n, "conversa", "conversas")} com o Bobby por mês`);
     }
     offer = {
       text: parts.length ? `O ${recommendedLabel} cobre o que você atingiu: ${join(parts)}.` : `O ${recommendedLabel} aumenta os limites do seu plano.`,

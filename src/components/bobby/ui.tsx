@@ -138,20 +138,25 @@ function SourceList({ sources }: { sources: MessageSource[] }) {
  * Resposta do Bobby, sem balão, na largura toda. Enquanto chega, o autor mostra o status e o texto termina com "▍" (B2);
  * fontes e ações vêm com o `done`.
  */
-export function AssistantMessage({ content, sources, actions, status, streaming }: { content: string; sources?: MessageSource[]; actions?: MessageAction[]; status?: string; streaming?: boolean }) {
+/** Item 33: o custo da resposta ("10 créditos"); tocar mostra a reserva, o cobrado e o devolvido. */
+export type AnswerCost = { label: string; detail: string; open: boolean; onToggle: () => void };
+export function AssistantMessage({ content, sources, actions, status, streaming, cost }: { content: string; sources?: MessageSource[]; actions?: MessageAction[]; status?: string; streaming?: boolean; cost?: AnswerCost }) {
   return (
     <div className="flex flex-col gap-[18px]">
       <BobbyAuthor status={status} />
       <div aria-live={streaming ? "off" : "polite"} aria-busy={streaming || undefined}><Markdown text={streaming ? `${content}▍` : content} /></div>
       {!!sources?.length && <SourceList sources={sources} />}
-      {!!actions?.length && (
-        <div className="flex gap-0.5">
-          {actions.map(a => (
+      {(!!actions?.length || cost) && (
+        <div className="flex items-center gap-0.5">
+          {actions?.map(a => (
             <button key={a.key} type="button" aria-label={a.label} title={a.label} aria-pressed={a.selected} disabled={a.disabled} onClick={a.onClick}
               className={`flex h-10 w-10 items-center justify-center rounded-full disabled:opacity-40 cursor-pointer ${a.selected ? "bg-source-highlight" : "hover:bg-bg"}`}><img src={`/figma/${a.icon}.svg`} alt="" /></button>
           ))}
+          {cost && <button type="button" onClick={cost.onToggle} aria-expanded={cost.open} aria-label={`Custo da resposta: ${cost.label}. Ver o detalhe`}
+            className="type-label ml-auto flex min-h-10 items-center rounded-full px-3 text-text-secondary hover:bg-bg cursor-pointer">{cost.label}</button>}
         </div>
       )}
+      {cost?.open && <p className="type-text -mt-3 rounded-lg border border-stroke bg-surface px-3 py-2 text-text-secondary">{cost.detail}</p>}
     </div>
   );
 }
@@ -205,12 +210,14 @@ export type ComposerFooterView = { text: string; error?: boolean; link?: { label
  * Composer (Figma 2351:15226): chip do contexto, a caixa de raio 24 com "+", o texto, as miniaturas das fotos e o botão
  * redondo de enviar (cinza vazio); durante a resposta vira "parar" (B2). Enter envia; Shift+Enter quebra a linha.
  */
-export function Composer({ value, onChange, onSend, onStop, onAttach, contextLabel, contextIcon, onContext, photos, onRemovePhoto, footer, placeholder, paused, sending, notice, usage }: {
+export function Composer({ value, onChange, onSend, onStop, onAttach, contextLabel, contextIcon, onContext, photos, onRemovePhoto, footer, placeholder, paused, sending, notice, usage, cost }: {
   value: string; onChange: (v: string) => void; onSend: () => void; onStop?: () => void; onAttach: () => void;
   contextLabel: string; contextIcon: string; onContext: () => void; photos: ({ kind: "image"; src: string } | { kind: "file"; name: string })[]; onRemovePhoto: (i: number) => void;
   footer: ComposerFooterView; placeholder: string; paused?: boolean; sending?: boolean; notice?: ReactNode;
   /** M1: no celular, o mostrador compacto toma o lugar da linha de uso; no desktop ele fica no topo da conversa (W23). */
   usage?: ReactNode;
+  /** Item 33: a estimativa antes de enviar ("≈ 10 créditos"), dentro do campo. */
+  cost?: string | null;
 }) {
   const input = useRef<HTMLTextAreaElement>(null);
   const canSend = !!value.trim() && !paused && !sending;
@@ -243,6 +250,7 @@ export function Composer({ value, onChange, onSend, onStop, onAttach, contextLab
             onChange={e => onChange(e.target.value)}
             onKeyDown={e => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); if (canSend) onSend(); } }}
             className="max-h-[132px] min-h-9 flex-1 resize-none bg-transparent py-[7px] text-base leading-[22px] text-text-primary outline-none placeholder:text-text-secondary" />
+          {cost && !paused && <span className="type-label shrink-0 self-center whitespace-nowrap text-text-secondary" title="Custo típico de uma mensagem">{cost}</span>}
           {onStop
             ? <button type="button" aria-label="Parar resposta" onClick={onStop} className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-primary cursor-pointer"><img src="/figma/stop.svg" alt="" /></button>
             : <button type="button" aria-label={sending ? "Enviando" : "Enviar"} disabled={!canSend} onClick={onSend}

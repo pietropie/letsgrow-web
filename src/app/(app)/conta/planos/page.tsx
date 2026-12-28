@@ -4,7 +4,11 @@ import { useSearchParams } from "next/navigation";
 import { Suspense, useState } from "react";
 import { PLAN_NAMES } from "@/components/account";
 import { BackLink, Button, ButtonLink, ConfirmDialog, FormError, Notice, PageTitle, Spinner, UnavailableNotice } from "@/components/ui";
-import { checkoutErrorMessage, startCheckout, useAccountBilling, useBillingCatalog, useCancelSubscription, useFeatureFlag, usePlanConfigs } from "@/lib/account";
+import { checkoutErrorMessage, startCheckout, useAccountBilling, useBillingCatalog, useCancelSubscription, useCreditPackages, useFeatureFlag, usePlanConfigs } from "@/lib/account";
+import { CreditDigits } from "@/components/credits";
+import { CardFooter, CardTitle, LgButton, LgCard, Tag } from "@/components/lg";
+import { useCreditBalance, useCreditEstimates } from "@/lib/bobby";
+import { groupDigits, packLine, perMonth, taskEstimate, type TaskEstimate } from "@/lib/credits";
 import { brl, normalizePlan, periodPrice, yearlySaving, type Period, type PlanLimits } from "@/lib/plans";
 import { recommendationView, underOneRealADay, type RecommendationView } from "@/lib/recommendation";
 import { useRecommendation } from "@/lib/recommendation-client";
@@ -21,6 +25,7 @@ const FAQ = [
   ["Plano ou créditos?", "O plano define plantas, ambientes e consultas do mês. Créditos, quando ativos, pagam tarefas avulsas."],
 ] as const;
 
+const CREDITS_ANSWER = "O plano define plantas e ambientes e dá créditos todo mês para o Bobby. Se acabarem antes, um pacote soma créditos que valem 12 meses.";
 const TAG = "font-label self-start rounded px-1.5 text-[13px] leading-5 whitespace-nowrap";
 const PAY = (period: Period) => ({
   card: ["Cartão de crédito", `Renova todo ${period === "yearly" ? "ano" : "mês"} até você cancelar.`],
@@ -135,6 +140,13 @@ function Plans() {
   const flag = useFeatureFlag("plan_switch");
   const usage = useUsage();
   const recommendation = useRecommendation();
+  // Item 33: com créditos ligados, o Bobby conta em créditos por mês (o selo "Sem limite" saiu).
+  const balance = useCreditBalance().data;
+  const credits = !!balance?.enabled;
+  const estimates = useCreditEstimates(credits).data;
+  const packages = useCreditPackages();
+  const creditsOf = (p: PlanLimits) => (p as PlanLimits & { monthly_credits?: number | null }).monthly_credits ?? null;
+  const bobbyRow = (p: PlanLimits) => (credits && creditsOf(p) != null ? `${groupDigits(creditsOf(p)!)} créditos` : p.ai_queries_per_month == null ? "Incluído" : String(p.ai_queries_per_month));
   const [selectedPlanKey, setSelectedPlanKey] = useState<string | null>(
     requestedPlanParam ? normalizePlan(requestedPlanParam) : null,
   );
@@ -174,11 +186,12 @@ function Plans() {
         reason: `Você escolheu o plano ${targetPlan.label}. Conclua no cartão ou no Pix para liberar agora.`,
         changes: [
           { label: "Plantas ao mesmo tempo", from: limit(mine.max_plants), to: limit(targetPlan.max_plants), same: mine.max_plants === targetPlan.max_plants },
-          { label: "Conversas com o Bobby / mês", from: limit(mine.ai_queries_per_month), to: limit(targetPlan.ai_queries_per_month), same: mine.ai_queries_per_month === targetPlan.ai_queries_per_month },
+          { label: credits ? "Créditos do Bobby / mês" : "Conversas com o Bobby / mês", from: bobbyRow(mine), to: bobbyRow(targetPlan), same: bobbyRow(mine) === bobbyRow(targetPlan) },
           { label: "Ambientes", from: limit(mine.max_grows), to: limit(targetPlan.max_grows), same: mine.max_grows === targetPlan.max_grows },
         ],
         benefits: [
-          targetPlan.ai_queries_per_month == null ? "Consultas ilimitadas com o Bobby" : `Até ${targetPlan.ai_queries_per_month} consultas por mês com o Bobby`,
+          credits && creditsOf(targetPlan) != null ? `${groupDigits(creditsOf(targetPlan)!)} créditos por mês para o Bobby`
+            : targetPlan.ai_queries_per_month == null ? "Conversas com o Bobby incluídas" : `Até ${targetPlan.ai_queries_per_month} consultas por mês com o Bobby`,
           targetPlan.sensors_allowed ? "Integração com Hub, sensores e relés IoT" : "Diário completo, fotos, timer da luz e clima",
         ],
       }
@@ -226,6 +239,12 @@ function Plans() {
 
         {view && mine && <UsageBlock view={view.usage} planLabel={mine.label} />}
 
+        {credits && !byPlay && (
+          <PlansAndPacks plans={all} currentKey={currentKey} catalog={catalog.data} chat={taskEstimate(estimates, "chat_message")} monthly={creditsOf}
+            packages={catalog.data?.web_enabled ? packages.data ?? [] : []}
+            onPick={key => { setSelectedPlanKey(key); setError(""); setTimeout(() => document.getElementById("oferta")?.scrollIntoView({ behavior: "smooth", block: "start" }), 0); }} />
+        )}
+
         {sellablePlans.length > 1 && !byPlay && (
           <div role="radiogroup" aria-label="Escolher plano" className="flex flex-wrap self-start rounded-lg border border-display p-[3px]">
             {sellablePlans.map(p => {
@@ -247,7 +266,7 @@ function Plans() {
         )}
 
         {offer && mine && (
-          <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_380px] lg:items-start lg:gap-6">
+          <div id="oferta" className="grid scroll-mt-4 gap-4 lg:grid-cols-[minmax(0,1fr)_380px] lg:items-start lg:gap-6">
             <div className="lg:col-start-1"><Highlight view={offer.highlight} plan={offer.plan} price={offer.price} period={chosen} saving={saving}
               toggle={monthly && yearly && (
                 <div role="radiogroup" aria-label="Período" className={`flex self-start rounded-lg border p-[3px] md:self-end ${offer.highlight.dark ? "border-white/40" : "border-display"}`}>
@@ -292,7 +311,7 @@ function Plans() {
                 <tbody>
                   {([
                     ["Plantas ao mesmo tempo", limit(mine.max_plants), limit(offer.plan.max_plants)],
-                    ["Conversas com o Bobby por mês", limit(mine.ai_queries_per_month), limit(offer.plan.ai_queries_per_month)],
+                    [credits ? "Créditos do Bobby por mês" : "Conversas com o Bobby por mês", bobbyRow(mine), bobbyRow(offer.plan)],
                     ["Ambientes", limit(mine.max_grows), limit(offer.plan.max_grows)],
                     ["Diário, fotos, timer da luz e clima", "Sim", "Sim"],
                   ] as const).map(([label, a, b]) => (
@@ -306,11 +325,11 @@ function Plans() {
               </table>
             </div>
 
-            <Faq className="lg:col-start-2 lg:row-start-2" />
+            <Faq credits={credits} className="lg:col-start-2 lg:row-start-2" />
           </div>
         )}
 
-        {!offer && <Faq />}
+        {!offer && <Faq credits={credits} />}
 
         {/* Celular (W29): o botão fica fixo acima das abas, com o aviso do Mercado Pago. */}
         {offer && (
@@ -329,15 +348,82 @@ function Plans() {
   );
 }
 
-function Faq({ className = "" }: { className?: string }) {
+function Faq({ className = "", credits }: { className?: string; credits: boolean }) {
   return (
     <section aria-label="Perguntas frequentes" className={`flex flex-col gap-4 rounded-2xl border border-stroke bg-surface p-4 md:p-5 ${className}`}>
       {FAQ.map(([q, a]) => (
         <div key={q} className="flex flex-col gap-1.5">
           <h2 className="text-base leading-6 font-semibold text-text-primary">{q}</h2>
-          <p className="text-[15px] leading-[21px] text-text-muted">{a}</p>
+          <p className="text-[15px] leading-[21px] text-text-muted">{credits && q === "Plano ou créditos?" ? CREDITS_ANSWER : a}</p>
         </div>
       ))}
+    </section>
+  );
+}
+
+/**
+ * Planos e pacotes (UX item 33, CR·W4): créditos por mês de cada plano e os pacotes avulsos. "Assinar" escolhe o plano
+ * na oferta abaixo (o pagamento segue o fluxo de sempre); "Comprar" abre o Mercado Pago do pacote.
+ */
+function PlansAndPacks({ plans, currentKey, catalog, chat, monthly, packages, onPick }: {
+  plans: PlanLimits[]; currentKey: string; catalog: Parameters<typeof periodPrice>[0]; chat: TaskEstimate | null;
+  monthly: (p: PlanLimits) => number | null; packages: { id: string; label: string; credits: number; price_brl: number; validity_days: number | null }[];
+  onPick: (planKey: string) => void;
+}) {
+  const [busy, setBusy] = useState<string | null>(null);
+  const [error, setError] = useState("");
+  async function buy(id: string) {
+    setError(""); setBusy(id);
+    try {
+      const res = await startCheckout({ kind: "credits", package_id: id });
+      if (!res.checkout_url) throw new Error("O Mercado Pago não devolveu o endereço do pagamento. Nada foi cobrado.");
+      window.location.assign(res.checkout_url);
+    } catch (e) {
+      setError(checkoutErrorMessage(e) ?? getErrorMessage(e, "Não foi possível abrir o pagamento. Nada foi cobrado."));
+      setBusy(null);
+    }
+  }
+  const withCredits = plans.filter(p => monthly(p) != null);
+  if (!withCredits.length) return null;
+  return (
+    <section aria-label="Planos e pacotes" className="flex flex-col gap-3">
+      <p className="type-text text-text-secondary">
+        {chat ? `≈ 1 pergunta = ~${chat.estimate} créditos. ` : ""}Os créditos do plano renovam todo mês e não acumulam; os pacotes valem 12 meses. Pagamento no cartão ou no Pix.
+      </p>
+      <div className="@container">
+        <div className="grid gap-3 @min-[600px]:grid-cols-2 @min-[1100px]:grid-cols-4 @min-[600px]:gap-6">
+          {withCredits.map(p => {
+            const price = periodPrice(catalog, p.plan_key, "monthly");
+            const mine = p.plan_key === currentKey;
+            const n = monthly(p)!;
+            return (
+              <LgCard key={p.plan_key} label={`Plano ${p.label}`}>
+                <CardTitle right={<span className="type-label text-display">{p.plan_key === "free" ? "R$ 0" : price ? `${brl(price.perMonth)}/mês` : ""}</span>}>{p.label}</CardTitle>
+                <div className="flex flex-col gap-2">
+                  <CreditDigits value={n} caption="Créditos/mês" />
+                  {perMonth(n, chat) && <span className="type-text text-text">{perMonth(n, chat)}</span>}
+                </div>
+                {mine && <span className="self-start"><Tag tone="live">Seu plano</Tag></span>}
+                {!mine && p.plan_key !== "free" && price && <CardFooter><LgButton label="Assinar" onClick={() => onPick(p.plan_key)} /></CardFooter>}
+              </LgCard>
+            );
+          })}
+        </div>
+      </div>
+      {!!packages.length && (
+        <div className="@container">
+          <div className="grid gap-3 @min-[600px]:grid-cols-3 @min-[600px]:gap-6">
+            {packages.map(pk => (
+              <LgCard key={pk.id} label={`Pacote de ${pk.credits} créditos`}>
+                <CardTitle right={<span className="type-label text-display">{brl(pk.price_brl)}</span>}>{`${groupDigits(pk.credits)} créditos`}</CardTitle>
+                <p className="type-text text-text">{packLine(pk.credits, chat, pk.validity_days)}</p>
+                <CardFooter><LgButton label={busy === pk.id ? "Abrindo…" : "Comprar"} disabled={!!busy} onClick={() => void buy(pk.id)} /></CardFooter>
+              </LgCard>
+            ))}
+          </div>
+        </div>
+      )}
+      <FormError message={error} />
     </section>
   );
 }

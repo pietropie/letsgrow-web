@@ -22,8 +22,8 @@ export function useSaveNotificationPreferences() {
 
 // ── Créditos e planos ───────────────────────────────────────────────────────
 
-export function useCreditHistory() {
-  return useQuery({ queryKey: ["credits", "history"], queryFn: () => api<{ items: CreditHistoryItem[]; total: number }>("/credits/ledger?limit=50") });
+export function useCreditHistory(enabled = true) {
+  return useQuery({ enabled, queryKey: ["credits", "history"], queryFn: () => api<{ items: CreditHistoryItem[]; total: number }>("/credits/ledger?limit=50") });
 }
 export function useCreditPackages() {
   return useQuery({ queryKey: ["credits", "packages"], queryFn: () => api<CreditPackage[]>("/credits/packages") });

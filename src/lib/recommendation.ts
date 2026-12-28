@@ -23,13 +23,14 @@ export type Recommendation = {
   changes: Change[];
 };
 /** O que o /usage já traz e esta tela lê. */
-export type QueriesUsage = { mode?: string; queries: { used: number; total: number | null } | null; exhausted: boolean; near_limit: boolean } | null;
+export type QueriesUsage = { mode?: string; queries: { used: number; total: number | null } | null; credits?: { plan_total: number | null; plan_used: number | null; remaining: number } | null; exhausted: boolean; near_limit: boolean } | null;
 /** O backend manda 9999 como "sem limite" nos totais de plantas e ambientes. */
 const UNLIMITED = 9999;
 const unlimited = (total: number | null) => total == null || total >= UNLIMITED;
 
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 const join = (items: string[]) => (items.length < 2 ? items.join("") : `${items.slice(0, -1).join(", ")} e ${items.at(-1)}`);
+const thousands = (n: number) => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, " ");
 const NUMBER = ["zero", "uma", "duas", "três", "quatro", "cinco", "seis", "sete", "oito", "nove", "dez"];
 
 export type UsageRow = { key: "plants" | "queries" | "grows"; label: string; value: string; fill: number; tag: { label: string; tone: "alert" | "error" } | null };
@@ -54,24 +55,30 @@ function usageRows(rec: Recommendation, q: QueriesUsage): UsageRow[] {
   const rows = [row("plants", "Plantas", rec.usage.plants.used, rec.usage.plants.total, has("plants_limit") ? { label: "NO LIMITE", tone: "alert" } : null)];
   if (q?.queries && q.queries.total != null) rows.push(row("queries", "Bobby neste mês", q.queries.used, q.queries.total,
     has("queries_limit") ? { label: "ESGOTADO", tone: "alert" } : has("queries_near_limit") ? { label: "PERTO DO FIM", tone: "alert" } : null));
-  else if (q?.mode === "unlimited") rows.push({ key: "queries", label: "Bobby neste mês", value: q.queries ? `${q.queries.used} · sem limite` : "Sem limite", fill: 0, tag: null });
+  else if (q?.mode === "unlimited") rows.push({ key: "queries", label: "Bobby neste mês", value: "Incluído", fill: 0, tag: null }); // item 33: sem o selo "Sem limites"
+  else if (q?.mode === "credits" && q.credits) rows.push({ key: "queries", label: "Créditos do Bobby", value: `${thousands(q.credits.remaining)} disponíveis`,
+    fill: q.credits.plan_total ? Math.min(1, (q.credits.plan_used ?? 0) / q.credits.plan_total) : 0,
+    tag: q.exhausted ? { label: "ESGOTADO", tone: "alert" } : q.near_limit ? { label: "PERTO DO FIM", tone: "alert" } : null });
   rows.push(row("grows", "Ambientes", rec.usage.grows.used, rec.usage.grows.total, has("grows_limit") ? { label: "NO LIMITE", tone: "alert" } : null));
   return rows;
 }
 
 const LIMIT_NAME: Partial<Record<Reason, [string, string]>> = { plants_limit: ["de plantas", "plantas"], queries_limit: ["do Bobby", "Bobby"], grows_limit: ["de ambientes", "ambientes"] };
 
-const CHANGE_LABEL: Record<string, string> = { plants: "Plantas ao mesmo tempo", queries: "Conversas com o Bobby", grows: "Ambientes" };
-const ORDER = ["plants", "queries", "grows"];
+const CHANGE_LABEL: Record<string, string> = { plants: "Plantas ao mesmo tempo", queries: "Conversas com o Bobby", credits: "Créditos do Bobby", grows: "Ambientes" };
+const ORDER = ["plants", "queries", "credits", "grows"];
 
 type NumChange = { key: string; from: number | null; to: number | null };
 const numeric = (c: Change): c is NumChange => typeof c.from !== "boolean" && typeof c.to !== "boolean";
 
 function changeRows(changes: Change[]) {
-  return changes.filter(numeric).filter(c => CHANGE_LABEL[c.key]).sort((a, b) => ORDER.indexOf(a.key) - ORDER.indexOf(b.key)).map(c => {
-    const fmt = (n: number | null) => (n == null ? "Sem limite" : c.key === "queries" ? `${n} por mês` : `${n}`);
+  // Com créditos, eles contam o Bobby: a linha de conversas sai.
+  const credits = changes.some(c => c.key === "credits");
+  return changes.filter(numeric).filter(c => CHANGE_LABEL[c.key] && !(credits && c.key === "queries")).sort((a, b) => ORDER.indexOf(a.key) - ORDER.indexOf(b.key)).map(c => {
+    const none = c.key === "queries" || c.key === "credits" ? "Incluído" : "Sem limite";
+    const fmt = (n: number | null) => (n == null ? none : c.key === "queries" || c.key === "credits" ? `${thousands(n)} por mês` : `${n}`);
     const same = c.from === c.to;
-    return { label: CHANGE_LABEL[c.key], from: same ? null : c.from == null ? "Sem limite" : `${c.from}`, to: same ? `${fmt(c.to)} (igual)` : fmt(c.to), same };
+    return { label: CHANGE_LABEL[c.key], from: same ? null : c.from == null ? none : thousands(c.from), to: same ? `${fmt(c.to)} (igual)` : fmt(c.to), same };
   });
 }
 
@@ -81,8 +88,10 @@ function cultivation(changes: Change[], currentLabel: string): string[] {
   const out: string[] = [];
   const plants = up("plants");
   if (plants) out.push(plants.to == null ? "Cultive quantas genéticas quiser e compare" : `Cultive ${NUMBER[plants.to] ?? plants.to} genéticas no mesmo ciclo e compare`);
-  const queries = up("queries");
-  if (queries) out.push(queries.to == null ? "Converse com o Bobby sem limite, da rega à colheita" : queries.to >= 4 ? "Tire dúvidas com o Bobby toda semana, da rega à colheita" : "Mais conversas com o Bobby, da rega à colheita");
+  const credits = changes.some(c => c.key === "credits") ? up("credits") : undefined;
+  if (credits?.to != null) out.push(`${thousands(credits.to)} créditos por mês para o Bobby`);
+  const queries = changes.some(c => c.key === "credits") ? undefined : up("queries");
+  if (queries) out.push(queries.to == null ? "Converse com o Bobby da rega à colheita" : queries.to >= 4 ? "Tire dúvidas com o Bobby toda semana, da rega à colheita" : "Mais conversas com o Bobby, da rega à colheita");
   const grows = up("grows");
   if (grows) out.push(grows.to == null ? "Separe o cultivo em quantos ambientes quiser" : `Separe o cultivo em ${plural(grows.to, "ambiente", "ambientes")}`);
   if (changes.some(c => c.key === "sensors" && c.from === false && c.to === true)) out.push("Conecte sensores ao ambiente");

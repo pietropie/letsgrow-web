@@ -3,7 +3,8 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { ChatMessage, ConversationSummary } from "@/shared/types/api";
 import type { BobMemory, CreditBalance, CreditQuote } from "@/shared/types/features";
-import { ChatCancelled, HttpError, StreamUnavailable, feedbackBody, offensiveFallback, readChatStream, sendChat, type ChatResult, type FeedbackReason, type StreamHandlers } from "@/shared/lib/chatStream";
+import { ChatCancelled, HttpError, StreamUnavailable, createSseParser, createUtf8Decoder, feedbackBody, offensiveFallback, readChatStream, sendChat, type ChatResult as BaseChatResult, type FeedbackReason, type StreamHandlers } from "@/shared/lib/chatStream";
+import type { CreditEstimates } from "./credits";
 import { ApiError, WEB_HEADER, api } from "./api";
 import type { ChatAttachment } from "./chat-attachments";
 
@@ -13,6 +14,10 @@ import type { ChatAttachment } from "./chat-attachments";
  * Fechar o AbortController encerra a chamada à API: a reserva volta e nada é cobrado.
  */
 const CHAT_TIMEOUT_MS = 120_000;
+
+/** Créditos por consumo (item 33): `credits_charged` vem na resposta e no evento `done`; null = não cobrou. */
+export type ChatResult = BaseChatResult & { credits_charged: number | null };
+const charged = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? v : null);
 
 export type ChatBody = { message: string; plant_id?: string; grow_id?: string; conversation_id?: string; photo_keys?: string[]; quote_id?: string };
 
@@ -36,12 +41,20 @@ async function streamChat(body: ChatBody, handlers: StreamHandlers & { onOpen?: 
   }
   if (!res.body) throw new StreamUnavailable("no body");
   handlers.onOpen?.();
-  return readChatStream(res.body.getReader(), handlers, signal);
+  // O leitor comum (src/shared) não guarda `credits_charged`: um segundo parser lê só o `done` dos mesmos bytes.
+  let credits: number | null = null;
+  const decode = createUtf8Decoder();
+  const doneParser = createSseParser(({ event, data }) => { if (event === "done") { try { credits = charged((JSON.parse(data) as Record<string, unknown>)?.credits_charged); } catch { /* sem JSON */ } } });
+  const reader = res.body.getReader();
+  const tee = { read: async () => { const r = await reader.read(); if (r.value) doneParser.push(decode(r.value)); return r; } };
+  const result = await readChatStream(tee, handlers, signal);
+  return { ...result, credits_charged: credits };
 }
 
 const toResult = (data: Record<string, unknown>): ChatResult => ({
   conversation_id: String(data.conversation_id ?? ""), reply: String(data.reply ?? ""),
   message_id: (data.message_id as string) ?? null, user_message_id: (data.user_message_id as string) ?? null, sources: (data.sources as ChatResult["sources"]) ?? [],
+  credits_charged: charged(data.credits_charged),
 });
 
 /**
@@ -121,6 +134,10 @@ export function useDeleteConversation() {
   });
 }
 
+/** GET /credits/estimates: o custo típico e o teto de cada tarefa, antes de enviar (item 33). */
+export function useCreditEstimates(enabled = true) {
+  return useQuery({ queryKey: ["credits", "estimates"], queryFn: () => api<CreditEstimates>("/credits/estimates"), staleTime: 60_000, enabled });
+}
 export function useCreditBalance() {
   return useQuery({ queryKey: ["credits", "balance"], queryFn: () => api<CreditBalance>("/credits/balance"), staleTime: 15_000 });
 }

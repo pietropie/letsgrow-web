@@ -9,7 +9,10 @@ import { SourcesPanel } from "@/components/bobby/sources-panel";
 import { UsageCompact } from "@/components/usage";
 import { ChoiceField, ConfirmDialog, Spinner } from "@/components/ui";
 import { ApiError } from "@/lib/api";
-import { askBobby, getConversation, getPhotoUrl, rateAnswer, regenerateAnswer, requestQuote, saveChatAttachment, useConversations, useCreditBalance, useDeleteConversation, useRenameConversation, type ChatBody, type ConversationMessage } from "@/lib/bobby";
+import { askBobby, getConversation, getPhotoUrl, rateAnswer, regenerateAnswer, requestQuote, saveChatAttachment, useConversations, useCreditBalance, useCreditEstimates, useDeleteConversation, useRenameConversation, type ChatBody, type ChatResult, type ConversationMessage } from "@/lib/bobby";
+import { useCreditHistory } from "@/lib/account";
+import { NoCreditsCard } from "@/components/credits";
+import { chargeDetail, costHint, creditsWord, insufficient, reservedFor, taskEstimate, type LedgerItem } from "@/lib/credits";
 import { EXPIRED_REGENERATE, attachmentViews, markSaved, saveErrorMessage } from "@/lib/chat-attachments";
 import { useBobAlerts, useGrows, usePlanStatus, usePlantSummaries, usePlants } from "@/lib/hooks";
 import { uploadEventPhotos } from "@/lib/photos";
@@ -20,21 +23,20 @@ import { useKeyboardInset } from "@/lib/viewport";
 import { phases } from "@/shared/constants/theme";
 import { creditErrorCode } from "@/shared/lib/accountFeatures";
 import { composerFooter, greeting, groupConversations, quoteCard, starterSuggestions, type Suggestion } from "@/shared/lib/bobbyChat";
-import { ChatCancelled, FEEDBACK_REASONS, answerSources, StreamFailed, savedRatings, sourceChip, type ChatResult, type ChatSource, type FeedbackReason, type SavedRating } from "@/shared/lib/chatStream";
+import { ChatCancelled, FEEDBACK_REASONS, answerSources, StreamFailed, savedRatings, sourceChip, type ChatSource, type FeedbackReason, type SavedRating } from "@/shared/lib/chatStream";
 import { planLimitMessage, rejectionMessage } from "@/shared/lib/errors";
 import { phaseDay } from "@/shared/lib/phaseDay";
 import { plantDisplayName } from "@/shared/lib/plantIdentity";
 import type { CreditQuote } from "@/shared/types/features";
 
 /** Fotos locais de uma mensagem que está sendo enviada (pré-visualização); as do histórico vêm por `photo_keys`. */
-type Message = Omit<ConversationMessage, "images"> & { localPhotos?: string[]; localFiles?: string[] };
+type Message = Omit<ConversationMessage, "images"> & { localPhotos?: string[]; localFiles?: string[]; charged?: number | null };
 /** Uma pergunta com fotos e contexto, para tentar de novo ou confirmar a cotação mandando a mesma coisa. */
 type Task = { text: string; files: File[]; photoKeys?: string[]; plantId: string | null; growId: string | null; conversationId: string | null; session: number; regenerate?: Message };
 type Pending =
   | { kind: "thinking"; status?: string }
   | { kind: "streaming"; text: string; status?: string }
   | { kind: "quote"; quote: CreditQuote; task: Task }
-  | { kind: "noCredits"; cost: number; task: Task }
   | { kind: "failed"; task: Task; reason: string | null };
 
 class PhotoUploadFailed extends Error {}
@@ -103,6 +105,9 @@ function Bobby() {
   const [growId, setGrowId] = useState<string | null>(linkPlant ? null : linkGrow);
   const [messages, setMessages] = useState<Message[]>([]);
   const [pending, setPending] = useState<Pending | null>(null);
+  // Item 33: o envio parou por falta de créditos (402); o texto continua no campo.
+  const [noCredits, setNoCredits] = useState<{ cost: number; available: number } | null>(null);
+  const [costOpen, setCostOpen] = useState<string | null>(null);
   const [stoppable, setStoppable] = useState(false);
   const [limitNotice, setLimitNotice] = useState<string | null>(null);
   const [limitDismissed, setLimitDismissed] = useState(false);
@@ -140,6 +145,9 @@ function Bobby() {
 
   const me = useMe();
   const balance = useCreditBalance().data;
+  const estimates = useCreditEstimates(!!balance?.enabled).data;
+  const chatCost = taskEstimate(estimates, "chat_message");
+  const ledger = useCreditHistory(!!balance?.enabled && costOpen != null).data?.items as LedgerItem[] | undefined;
   const planStatus = usePlanStatus().data;
   const plants = usePlants({ is_active: true }).data;
   const grows = useGrows().data;
@@ -185,7 +193,7 @@ function Bobby() {
         const next = [...prev];
         const last = next[next.length - 1];
         if (!task.regenerate && last?.role === "user" && result.user_message_id) next[next.length - 1] = { ...last, id: result.user_message_id };
-        return [...next, { id: result.message_id ?? undefined, role: "assistant", content: result.reply || "A resposta veio vazia. Você pode enviar a pergunta novamente.", timestamp: new Date().toISOString(), sources: result.sources }];
+        return [...next, { id: result.message_id ?? undefined, role: "assistant", content: result.reply || "A resposta veio vazia. Você pode enviar a pergunta novamente.", timestamp: new Date().toISOString(), sources: result.sources, charged: result.credits_charged }];
       });
       setPending(null);
     } catch (e) {
@@ -195,8 +203,9 @@ function Bobby() {
       const code = creditErrorCode(e);
       if (code === "quote_required" || code === "quote_expired" || code === "quote_used") return void askCost(task);
       if (code === "insufficient_credits") {
-        const detail = (e as ApiError).response?.data as { detail?: { cost?: number } } | undefined;
-        return setPending({ kind: "noCredits", cost: Number(detail?.detail?.cost) || 0, task });
+        // Item 33: o texto volta ao campo, nada foi cobrado; o cartão diz quanto falta.
+        const gap = insufficient((e as ApiError).response?.data) ?? { cost: 0, available: balance?.available ?? 0 };
+        giveBack(task); setNoCredits(gap); return;
       }
       const limit = planLimitMessage(e);
       if (limit) { setLimitNotice(limit); setLimitDismissed(false); giveBack(task); return; }
@@ -208,7 +217,7 @@ function Bobby() {
       if (mine()) setStoppable(false);
       void client.invalidateQueries({ queryKey: ["ai", "conversations"] });
       void client.invalidateQueries({ queryKey: ["plan-status"] });
-      if (quoteId) void client.invalidateQueries({ queryKey: ["credits"] });
+      if (quoteId || balance?.enabled) { void client.invalidateQueries({ queryKey: ["credits"] }); void client.invalidateQueries({ queryKey: ["usage"] }); }
     }
   }
   /** O servidor pediu custo confirmado: busca a cotação e mostra (B10) antes de cobrar qualquer coisa. */
@@ -218,7 +227,7 @@ function Bobby() {
       const q = await requestQuote({ task: "chat_message", plant_id: task.plantId ?? undefined, grow_id: task.plantId ? undefined : task.growId ?? undefined });
       if (task.session !== session.current) return;
       if (!q.required) void run(task);
-      else if (!q.sufficient) setPending({ kind: "noCredits", cost: q.cost, task });
+      else if (!q.sufficient) { giveBack(task); setNoCredits({ cost: q.cost, available: q.available }); }
       else setPending({ kind: "quote", quote: q, task });
     } catch (e) {
       if (task.session === session.current) setPending({ kind: "failed", task, reason: rejectionMessage(e) });
@@ -237,6 +246,7 @@ function Bobby() {
       if (pending.task.regenerate) { const previous = pending.task.regenerate; setMessages(prev => [...prev, previous]); }
       else setMessages(prev => prev[prev.length - 1]?.role === "user" ? prev.slice(0, -1) : prev);
     }
+    setNoCredits(null);
     const task: Task = { text: clean, files: [...files], ...context, conversationId: conversation, session: session.current };
     setMessages(prev => [...prev, { role: "user", content: clean, localPhotos: task.files.filter(f => !isPdf(f)).map(f => URL.createObjectURL(f)), localFiles: task.files.filter(isPdf).map(f => f.name), timestamp: new Date().toISOString() }]);
     setInput(""); setFiles([]); setAttachError(null); setAttachTip(false);
@@ -414,7 +424,7 @@ function Bobby() {
   }))), [conversations.data, plants, grows]); // eslint-disable-line react-hooks/exhaustive-deps
   const usage = planStatus?.ai_queries_per_month != null && !(balance?.enabled && balance.replaces_query_limit)
     ? `${planStatus.ai_queries_used} de ${planStatus.ai_queries_per_month} usadas este mês`
-    : balance?.enabled ? `Saldo: ${balance.available} ${balance.available === 1 ? "crédito" : "créditos"}` : "Seu plano não tem limite mensal";
+    : balance?.enabled ? `Saldo: ${creditsWord(balance.available)}` : planStatus ? "Conversas incluídas no seu plano" : "Uso e histórico";
   const currentTitle = conversationId ? (conversations.data?.find(c => c.id === conversationId)?.title || "Conversa") : "Nova conversa";
   const current = conversationId ? { id: conversationId, title: currentTitle, sub: "" } : null;
 
@@ -424,6 +434,11 @@ function Bobby() {
     : rateError ? { text: rateError, error: true }
     : attachError ? { text: attachError, error: true }
     : files.length ? { text: `${files.length} de ${MAX_PHOTOS} anexos · receita ou laudo: cubra nome, documento e dados do médico${balance?.enabled ? " · a análise de anexos pode usar créditos" : ""}` }
+    // Item 33: no uso real não há confirmação antes; o texto comum ("Nada é cobrado antes de você confirmar") seria falso.
+    : chatCost && estimates?.pricing === "usage" ? { text: "Você paga só o que a resposta usar. O custo aparece junto dela." }
+    // Enquanto o saldo, a estimativa ou o plano carregam, a linha fica vazia em vez de afirmar algo que pode mudar.
+    : (balance?.enabled ? !estimates : !planStatus) ? { text: "" }
+    : !balance?.enabled && planStatus?.ai_queries_per_month == null ? { text: "Conversas incluídas no seu plano." }
     : { text: footer.text, error: footer.limitReached, link: footer.link === "limit" && routes.credits() ? { label: "Ver meu limite", href: routes.credits()! } : null };
 
   // Mostrador compacto (UX item 16): só enquanto a linha de baixo mostraria o uso, não um aviso do momento.
@@ -436,8 +451,6 @@ function Bobby() {
       const card = quoteCard(p.quote, p.task.files.length);
       return <InlineCard title={card.title} body={`${card.body}\n${card.balance}`} primary={{ label: "Confirmar e enviar", onClick: () => void run(p.task, p.quote.quote_id ?? undefined) }} secondary={{ label: "Cancelar", onClick: () => giveBack(p.task) }} />;
     }
-    if (p.kind === "noCredits") return <InlineCard tone="error" title="Seu saldo acabou" body={`Esta mensagem precisa de ${p.cost} ${p.cost === 1 ? "crédito" : "créditos"}. Sua pergunta foi preservada e nada foi cobrado.`}
-      primary={routes.packs() ? { label: "Ver pacotes", href: routes.packs()! } : undefined} secondary={{ label: "Cancelar", onClick: () => giveBack(p.task) }} />;
     return p.reason
       ? <InlineCard tone="error" title="Bobby não pôde responder" body={`${p.reason}\n${p.task.regenerate ? "A resposta anterior foi mantida." : "Sua pergunta foi preservada."}`} primary={{ label: p.task.regenerate ? "Manter a resposta" : "Voltar à pergunta", onClick: () => giveBack(p.task) }} />
       : <InlineCard tone="error" title="A resposta não chegou" body="Sua pergunta foi preservada. Nenhum crédito ou consulta foi usado." primary={{ label: "Tentar de novo", onClick: () => void run(p.task) }} />;
@@ -476,7 +489,8 @@ function Bobby() {
               : <>
                 {messages.map((m, i) => m.role === "user"
                   ? <UserMessage key={`m${i}`} message={m} savedPlants={savedPlants} savingKey={savingKey} onSave={openSave} />
-                  : <AssistantMessage key={`m${i}`} content={m.content} sources={chips(m.sources)} actions={actions(m, i === lastAnswer && i === messages.length - 1)} />)}
+                  : <AssistantMessage key={`m${i}`} content={m.content} sources={chips(m.sources)} actions={actions(m, i === lastAnswer && i === messages.length - 1)}
+                    cost={m.charged != null ? { label: creditsWord(m.charged), detail: chargeDetail(m.charged, reservedFor(ledger, [m.id, conversationId], m.charged, m.timestamp)), open: costOpen === `m${i}`, onToggle: () => setCostOpen(o => (o === `m${i}` ? null : `m${i}`)) } : undefined} />)}
                 {pending && <div key="pending">{renderPending(pending)}</div>}
               </>}
           </div>
@@ -487,7 +501,9 @@ function Bobby() {
         </div>
         <div className="mx-auto w-full max-w-[760px] shrink-0 px-3 pt-2 pb-2 md:px-6 md:pb-4">
           <Composer value={input} onChange={setInput} onSend={() => submit()} onStop={stoppable ? () => controller.current?.abort() : undefined} onAttach={openPicker}
-            notice={showLimit && <InlineCard tone="error" title={paused && footer.month ? `Você usou as ${footer.limit} consultas de ${footer.month}` : "Limite do seu plano"}
+            cost={costHint(chatCost, estimates?.pricing)}
+            notice={noCredits && <NoCreditsCard cost={noCredits.cost} available={noCredits.available} renewsAt={balance?.renews_at ?? null} />
+              || showLimit && <InlineCard tone="error" title={paused && footer.month ? `Você usou as ${footer.limit} consultas de ${footer.month}` : "Limite do seu plano"}
               body={limitNotice && !paused ? limitNotice : `Seu histórico continua aberto.${footer.renews ? ` O limite renova em ${footer.renews}.` : ""}`}
               primary={routes.plans() ? { label: "Ver planos", href: routes.plans()! } : undefined} secondary={{ label: "Entendi", onClick: () => { setLimitDismissed(true); setLimitNotice(null); } }} />
               || attachTip && <InlineCard title="Vai mandar uma receita ou um laudo?" body={ATTACH_TIP} secondary={{ label: "Entendi", onClick: () => setAttachTip(false) }} />}

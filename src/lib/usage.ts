@@ -61,15 +61,16 @@ export function usageMonth(date: string | null | undefined): string | null {
   const p = parts(date);
   return p ? MONTH_LONG[p.month] : null;
 }
-const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+/** "1 240 créditos": milhar com espaço, como no Figma dos créditos. */
+const plural = (n: number, one: string, many: string) => `${String(n).replace(/\B(?=(\d{3})+(?!\d))/g, " ")} ${n === 1 ? one : many}`;
 const clamp = (x: number) => Math.min(1, Math.max(0, x));
 
 function queriesMeter(u: Usage, q: { used: number | null; total: number | null; remaining: number | null }): MeterView {
   const month = usageMonth(u.period.start), renews = usageDay(u.period.renews_at);
   const title = `BOBBY · CONSULTAS${month ? ` DE ${month.toUpperCase()}` : " DO MÊS"}`;
   if (q.total == null) return {
-    title, tag: { label: "SEM LIMITE", tone: "calm" }, center: q.used, centerCaption: month ? `USADAS EM ${month.toUpperCase()}` : "USADAS NO MÊS",
-    arc: null, stats: [], note: "Seu plano não tem limite mensal de consultas.", primary: null, secondary: null, link: { label: "Ver histórico de uso", to: "history" },
+    title, tag: null, center: q.used, centerCaption: month ? `USADAS EM ${month.toUpperCase()}` : "USADAS NO MÊS",
+    arc: null, stats: [], note: "As conversas com o Bobby estão incluídas no seu plano.", primary: null, secondary: null, link: { label: "Ver histórico de uso", to: "history" },
   };
   const usedNow = q.used ?? 0;
   const remaining = q.remaining ?? Math.max(0, q.total - usedNow);

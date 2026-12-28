@@ -6,12 +6,15 @@ import { HomeGreeting, SkeletonCard } from "@/components/home/blocks";
 import { AttentionCardStd, BobbyCardStd, ClimateCardStd, EnvCard, PlantCard } from "@/components/home/home-cards";
 import { BobbyPanel, EmptyPlantsPanel } from "@/components/home/panel-home";
 import { CardTitle, LgCard, TitleAction } from "@/components/lg";
+import { BobbyCreditsCard } from "@/components/credits";
+import { useCreditBalance, useCreditEstimates } from "@/lib/bobby";
+import { homeBobby, taskEstimate } from "@/lib/credits";
 import { PlanTag } from "@/components/home/plan-tag";
 import { GrowPicker, GrowPlaceFlow, type PlaceMode } from "@/components/home/place-flow";
 import { InstallBanner } from "@/components/install-banner";
 import { useUsage } from "@/lib/usage-client";
 import { Button, ButtonLink, Notice, PageSubtitle, PageTitle } from "@/components/ui";
-import { usePlanConfigs } from "@/lib/account";
+import { useBillingCatalog, useCreditPackages, usePlanConfigs } from "@/lib/account";
 import { conversationsLine, exhaustedNotice, homeSuggestions, planBandView, type BriefSuggestion, type SummaryV3 } from "@/lib/home-v3";
 import { planTagView } from "@/lib/plan-tag";
 import { normalizePlan } from "@/lib/plans";
@@ -46,6 +49,12 @@ export default function HomePage() {
   const recommendation = useRecommendation();
   const rec = recommendation.status === "ok" ? recommendation.rec : null;
   const planConfigs = usePlanConfigs();
+  // Item 33: com créditos ligados, o cartão do Bobby mostra o saldo (CR·W1).
+  const balance = useCreditBalance().data;
+  const estimates = useCreditEstimates(!!balance?.enabled).data;
+  const catalog = useBillingCatalog(), packages = useCreditPackages();
+  const chatCost = taskEstimate(estimates, "chat_message");
+  const creditView = balance?.enabled && chatCost ? homeBobby(balance.available, chatCost, balance.renews_at, !!usage?.near_limit || !!usage?.exhausted) : null;
   const grows = useGrows();
   const alerts = useBobAlerts();
   const plants = useActivePlants();
@@ -202,11 +211,15 @@ export default function HomePage() {
         <div className="grid min-w-0">{envPanel}</div>
         <div className="grid min-w-0">{climate}</div>
         {attention.total > 0 && <div className="grid min-w-0 @min-[1120px]:col-span-2"><AttentionCardStd items={attention.items} total={attention.total} hrefOf={attentionHref} /></div>}
-        <div className={`grid min-w-0 @min-[740px]:col-span-2 ${attention.total > 0 ? "@min-[1120px]:col-span-1" : "@min-[1120px]:col-span-3"}`}>
+        {creditView && balance ? (
+          <div className="grid min-w-0">
+            <BobbyCreditsCard available={balance.available} {...creditView} askHref={routes.bobby()!} packs={!!catalog.data?.web_enabled && !!packages.data?.length} />
+          </div>
+        ) : <div className={`grid min-w-0 @min-[740px]:col-span-2 ${attention.total > 0 ? "@min-[1120px]:col-span-1" : "@min-[1120px]:col-span-3"}`}>
           <BobbyCardStd title={b?.title || "Pergunte sobre o seu cultivo"} body={b?.body} suggestions={suggestions}
             exhausted={out ? { text: `${out.title}. ${out.body}`, plansHref: rec?.plan_key ? routes.plans() : null } : null}
             inputHref={routes.bobby()!} meter={meter} />
-        </div>
+        </div>}
       </div>
       </div>
 
