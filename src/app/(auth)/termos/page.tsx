@@ -21,12 +21,12 @@ export default function TermsPage() {
           <p>O plano e os créditos pertencem à sua conta e valem em qualquer aparelho. Assinaturas no cartão renovam automaticamente até você cancelar, e o plano continua até o fim do período já pago. No Pix, o plano não renova sozinho.</p>
         </div>
       </Notice>
-      {/* O Open-Meteo gratuito pede atribuição (CC BY 4.0); o nome saiu do card do clima a pedido do usuário (2026-11-05). */}
+      {/* A WeatherAPI.com pede o crédito com link; o nome saiu do card do clima a pedido do usuário (2026-11-05). */}
       <Notice white id="fontes-de-dados" title="Fontes de dados">
         <div className="flex flex-col gap-2 text-base leading-6 text-text">
           <p>As informações do clima são gerais. Condições e previsões são estimativas e podem não ser exatas para o seu local ou horário.</p>
           <p>Não use estes dados como única base para decisões de segurança pessoal, aviação, navegação marítima, emergências ou outras atividades críticas. Nesses casos, consulte os serviços meteorológicos e as autoridades oficiais.</p>
-          <p>Dados do clima: <a href="https://open-meteo.com/" target="_blank" rel="noreferrer" className="font-semibold text-primary underline">Open-Meteo.com</a> (<a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noreferrer" className="underline">CC BY 4.0</a>).</p>
+          <p>Dados do clima: <a href="https://www.weatherapi.com/" target="_blank" rel="noreferrer" className="font-semibold text-primary underline">WeatherAPI.com</a></p>
         </div>
       </Notice>
       <ActionRow title="Dúvidas sobre estas condições" body="Entenda como seus dados são tratados." href="/privacidade" />
