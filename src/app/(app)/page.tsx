@@ -198,7 +198,8 @@ export default function HomePage() {
       <div className="grid gap-3 @min-[740px]:grid-cols-2 @min-[740px]:gap-6 @min-[1120px]:grid-cols-3">
         {growPlants.length ? growPlants.map((plant, i) => (
           <div key={plant.id} className="grid min-w-0">
-            <PlantCard header={{ title: growPlants.length === 1 ? "Sua planta" : `Suas plantas · ${growPlants.length}`, calendarHref: routes.plantsCalendar() }}
+            <PlantCard header={{ calendarHref: routes.plantsCalendar(), ...(growPlants.length === 1 ? { title: "Sua planta" }
+              : { title: `Suas plantas ${i + 1}/${growPlants.length}`, spoken: `Suas plantas, ${i + 1} de ${growPlants.length}` }) }}
               {...plantPanelProps({ plant, summary: summaryOf(plant.id), growName: grow.name, items: attention.items, hrefOf: attentionHref, diaryPhoto: photos[i]?.data?.[0]?.photo_urls?.[0] })} />
           </div>
         )) : (

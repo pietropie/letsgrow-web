@@ -21,17 +21,19 @@ const TONE: Record<string, TagTone> = { plain: "plain", light: "action", out: "o
 
 /**
  * SUA PLANTA (Início) e o cartão da lista de Plantas (W33): foto sem borda, tags, fase; a próxima ação em amarelo (a única
- * tag colorida) e o último registro. Na lista (`list`), o nome é o título e o slot é "CALENDÁRIO ›" da planta. Sem
- * nenhum registro ("Muda nova"), o botão secundário é "FOTO ›". O principal é "REGISTRAR →" no Início e "VER PLANTA →" na
- * lista, que abre o painel da planta (registrar continua lá dentro).
+ * tag colorida) e o último registro. No Início, o título é a posição da planta ("SUAS PLANTAS 1/2"); na lista (`list`), é o
+ * nome, e o slot é "CALENDÁRIO ›" da planta. O botão principal é "VER PLANTA →", que abre a ficha (registrar fica lá
+ * dentro). Sem nenhum registro ("Muda nova"), o secundário é "FOTO ›" e a tag "FAÇA O PRIMEIRO REGISTRO" abre o registro.
  */
-export function PlantCard(p: Parameters<typeof PlantPanel>[0] & { list?: { calendarHref: string | null } }) {
+export function PlantCard(p: Parameters<typeof PlantPanel>[0] & { header?: { spoken?: string }; list?: { calendarHref: string | null } }) {
   const name = p.href ? <Link href={p.href} className="hover:underline">{p.name}</Link> : p.name;
   return (
     <LgCard label={`Planta ${p.name}`}>
       {p.list
         ? <CardTitle right={<TitleAction href={p.list.calendarHref} label={`Calendário de ${p.name}`}>Calendário</TitleAction>}>{name}</CardTitle>
-        : <CardTitle right={<TitleAction href={p.header?.calendarHref}>Ver calendário</TitleAction>}>{p.header?.title ?? "Sua planta"}</CardTitle>}
+        : <CardTitle right={<TitleAction href={p.header?.calendarHref}>Ver calendário</TitleAction>}>
+          {p.header?.spoken ? <><span aria-hidden>{p.header.title}</span><span className="sr-only">{p.header.spoken}</span></> : p.header?.title ?? "Sua planta"}
+        </CardTitle>}
       <div className="flex gap-3">
         <Link href={p.href ?? "#"} aria-label={`Abrir ${p.name}`} className="relative size-[88px] shrink-0">
           <img src={p.photo.src} alt={p.photo.real ? "" : "Imagem ilustrativa"} className={`size-full rounded-lg ${p.photo.real ? "object-cover" : "object-contain"}`} />
@@ -44,14 +46,17 @@ export function PlantCard(p: Parameters<typeof PlantPanel>[0] & { list?: { calen
         </div>
       </div>
       <div className="flex flex-wrap gap-1.5">
-        {p.noRecords && !p.next ? <><Tag tone="action">Faça o primeiro registro</Tag><Tag>Sem registros</Tag></> : <>
-          {p.next ? (p.next.href ? <Link href={p.next.href} className="hover:opacity-80"><Tag tone="action">{p.next.label}</Tag></Link> : <Tag tone="action">{p.next.label}</Tag>) : <Tag>Nada pendente</Tag>}
+        {p.noRecords && !p.next ? <>
+          {p.recordHref ? <Link href={p.recordHref} className="relative flex hover:opacity-80 after:absolute after:-inset-y-2.5 after:inset-x-0 after:content-['']"><Tag tone="action">Faça o primeiro registro</Tag></Link> : <Tag tone="action">Faça o primeiro registro</Tag>}
+          <Tag>Sem registros</Tag>
+        </> : <>
+          {p.next ? (p.next.href ? <Link href={p.next.href} className="flex hover:opacity-80"><Tag tone="action">{p.next.label}</Tag></Link> : <Tag tone="action">{p.next.label}</Tag>) : <Tag>Nada pendente</Tag>}
           {p.last && <Tag>{p.last}</Tag>}
         </>}
       </div>
       <CardFooter>
         {p.noRecords && p.photoHref ? <LgButton kind="secondary" label="Foto" href={p.photoHref} /> : <LgButton kind="secondary" label="Bobby" href={p.askHref} />}
-        {p.list ? <LgButton label="Ver planta" href={p.href} /> : <LgButton label="Registrar" href={p.recordHref} />}
+        <LgButton label="Ver planta" href={p.href} />
       </CardFooter>
     </LgCard>
   );
