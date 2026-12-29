@@ -13,6 +13,14 @@ export const eventTypeLabel: Record<string, string> = {
   flip: 'Flip', germination: 'Germinação', seedling: 'Muda', veg: 'Vegetativa', harvest: 'Colheita', drying: 'Secagem', curing: 'Cura', trichome_reading: 'Tricomas', photo: 'Foto', light: 'Luz', phase: 'Fase',
 }
 
+/** An autoflower and a plant outdoors have no 12/12 flip: what is registered is the start of flowering. */
+export const flowersWithoutFlip = (strainType?: string | null, growType?: string | null) => strainType === 'auto' || (!!growType && growType !== 'indoor')
+export const FLOWERING_START = 'Início da floração'
+/** The name of a record; without the plant's and the environment's type, a `flip` stays "Flip". Null for an unknown type. */
+export function eventLabel(e: Pick<EventResponse, 'event_type'>, strainType?: string | null, growType?: string | null): string | null {
+  return e.event_type === 'flip' && flowersWithoutFlip(strainType, growType) ? FLOWERING_START : eventTypeLabel[e.event_type] ?? null
+}
+
 const byDateDesc = (a: EventResponse, b: EventResponse) => new Date(b.event_date).getTime() - new Date(a.event_date).getTime()
 export function sortedEvents(events: EventResponse[] = []) { return [...events].sort(byDateDesc) }
 export function latest(events: EventResponse[] = [], match: (e: EventResponse) => boolean) { return sortedEvents(events).find(match) ?? null }

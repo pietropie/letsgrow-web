@@ -15,7 +15,7 @@ import type { Suggestion } from "@/lib/home-v3";
 
 const sentence = "text-[15px] leading-[21px] text-text";
 
-export type Reading = { value: number | null; unit: "°" | "%"; label: string; marker: { text: string; tone: MarkerTone } };
+export type Reading = { value: number | null; unit: "°" | "%"; label: string; marker: { text: string; tone: MarkerTone }; /** Texto do leitor de tela, quando não é uma leitura do ambiente. */ spoken?: string };
 
 /** O ambiente no Início (cartão de lista do item 22 no painel): mostradores, a luz, as contagens e as ações. */
 export function EnvPanel(p: {

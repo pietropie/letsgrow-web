@@ -1,6 +1,7 @@
 import type { Reading } from "@/components/home/panel-home";
 import type { LampState } from "@/components/panel";
 import { backendNextAction, lastMarker, nextAction, nextMarker, readingMarker, type SummaryV3 } from "@/lib/home-v3";
+import type { LocalClimate } from "@/lib/local-climate";
 import { routes } from "@/lib/routes";
 import { phases } from "@/shared/constants/theme";
 import { whole, type AttentionItem } from "@/shared/lib/homeClimate";
@@ -66,6 +67,8 @@ export type GrowPanelProps = {
   vpd: { value: number | null; marker: string } | null;
   light: { onHours: number; offHours: number; marker: string; lit: boolean } | null;
   counts: string | null; phases: string[]; note: string | null; recordHref: string | null; panelHref: string | null;
+  /** Sem leitura de temperatura e sem local (item 36): a linha "Sem local definido. · DEFINIR LOCAL ›". */
+  noPlace: boolean;
 };
 
 /** O que o GET /grows passa a mandar (contrato do item 22); opcional até o deploy. */
@@ -83,6 +86,8 @@ export function growPanelProps(input: {
   plantCount: number; items: AttentionItem[]; minute: number;
   /** Lista de ambientes: "Externo · há 12 dias"; Início: "Indoor · 80×80×160". */
   showDays?: boolean;
+  /** A temperatura de fora (item 36): só troca o mostrador de temperatura sem leitura; nada mais do cartão usa esse valor. */
+  climate?: LocalClimate | null;
 }): GrowPanelProps {
   const { grow } = input;
   const temperature = environmentMeasurement(grow.env, "temperature"), humidity = environmentMeasurement(grow.env, "humidity"), vpd = environmentMeasurement(grow.env, "vpd");
@@ -110,7 +115,9 @@ export function growPanelProps(input: {
     name: grow.name,
     lamp: envItem || na ? "attention" : temperature.value == null && humidity.value == null ? "none" : "ok",
     spec: [GROW_TYPE[grow.grow_type] ?? null, dims ?? days].filter(Boolean).join(" · ") || null,
-    temperature: { label: "Temperatura", unit: "°", value: temperature.value == null ? null : whole(temperature.value), marker: readingMarker(temperature, out("range-temperature")) },
+    temperature: temperature.value == null && input.climate
+      ? { label: "Temperatura", unit: "°", value: input.climate.value, marker: { text: input.climate.caption, tone: "plain" }, spoken: input.climate.spoken }
+      : { label: "Temperatura", unit: "°", value: temperature.value == null ? null : whole(temperature.value), marker: readingMarker(temperature, out("range-temperature")) },
     humidity: { label: "Umidade", unit: "%", value: humidity.value == null ? null : whole(humidity.value), marker: readingMarker(humidity, out("range-humidity")) },
     vpd: outdoor ? null : { value: vpd.value, marker: vpd.value == null ? "Sem leitura" : vpd.source === "sensor" ? "Sensor" : "Calculado" },
     light,
@@ -119,5 +126,6 @@ export function growPanelProps(input: {
     // Item 30 (lote 1): a frase da faixa saiu porque repetia a tag rosa; fica só a mensagem da próxima ação do backend.
     note: na ? `${na.plant_name ? `${na.plant_name}: ` : ""}${na.message}` : null,
     recordHref: routes.growReading(grow.id), panelHref: routes.growPanel(grow.id),
+    noPlace: temperature.value == null && !!input.climate?.noPlace,
   };
 }

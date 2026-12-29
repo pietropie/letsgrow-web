@@ -5,7 +5,8 @@ import { useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useState } from "react";
-import { GrowPicker } from "@/components/home/place-flow";
+import { NoPlaceLine } from "@/components/home/home-cards";
+import { GrowPicker, GrowPlaceFlow, type PlaceMode } from "@/components/home/place-flow";
 import { ExhaustDimmer, PhotoperiodDial, PpfdGauge } from "@/components/grows/instruments";
 import { RelayControl } from "@/components/relays/relay-ui";
 import { SUBJECT, scheduleFacts, useGrowRelays } from "@/components/relays/grow-relays";
@@ -15,7 +16,9 @@ import { CardFooter, CardTitle as StdTitle, GaugeM, GaugeRow, LgButton, LgCard, 
 import { BackLink, Button, Spinner } from "@/components/ui";
 import { backendNextAction, nextAction, nextMarker, readingMarker, type SummaryV3 } from "@/lib/home-v3";
 import { api } from "@/lib/api";
-import { useBobAlerts, useGrow, useGrowPlants, useGrows, useMinuteOfDay, usePlantSummaries, useRememberedGrow } from "@/lib/hooks";
+import { useBobAlerts, useGrow, useGrowPlants, useGrows, useIdealRanges, useMinuteOfDay, usePlantSummaries, useRememberedGrow, useWeather } from "@/lib/hooks";
+import { phaseMixLine } from "@/shared/lib/bobbyChanges";
+import { localClimate, wantsLocalClimate } from "@/lib/local-climate";
 import { MODE_LINE, shownMode, type EquipKind } from "@/lib/relays";
 import { routes } from "@/lib/routes";
 import { useSensorScreen } from "@/lib/sensor-screen";
@@ -51,6 +54,7 @@ export default function GrowPanelPage() {
   const alerts = useBobAlerts();
   const [, select] = useRememberedGrow();
   const [picker, setPicker] = useState(false);
+  const [placeMode, setPlaceMode] = useState<PlaceMode>(null);
   const minute = useMinuteOfDay();
   const relayKit = useGrowRelays(growQuery.data);
   const growPlantIds = new Set((plantsQuery.data ?? []).map(p => p.id));
@@ -61,7 +65,13 @@ export default function GrowPanelPage() {
   });
 
   const grow = growQuery.data;
+  // Item 36: sem leitura de temperatura, o mostrador do cartão "Ambiente" traz a de fora (com Hub, ele não aparece).
+  const tempReading = environmentMeasurement(grow?.env, "temperature").value;
+  const weather = useWeather(id, !sensorData.screen?.hub && wantsLocalClimate(grow, tempReading)).data;
+  const climate = localClimate(grow, tempReading, weather);
   const plants = plantsQuery.data ?? [];
+  // Item 35: as metas seguem a fase da maioria; só há o que avisar com duas plantas ou mais.
+  const mixNote = phaseMixLine(useIdealRanges(id, plants.length > 1 && grow?.status !== "abandoned").data);
   const active = (grows.data ?? []).filter(g => g.status === "active");
 
   // O servidor responde com o ambiente; sem o valor enviado, não foi gravado (backend sem o campo): é erro, nunca "REGISTRADO".
@@ -147,11 +157,14 @@ export default function GrowPanelPage() {
     <LgCard label="Ambiente" className="!h-auto">
       <StdTitle right={<TitleAction href={routes.growEdit(grow.id)}>Editar alvos</TitleAction>}>Ambiente</StdTitle>
       <GaugeRow>
-        <GaugeM label="Temperatura" value={temperature.value == null ? null : Math.round(temperature.value)} unit="°" caption={target(grow.target_temp_c, "°")} tone={tOut ? "out" : "plain"} />
+        {climate ? <GaugeM label="Temperatura" value={climate.value} unit="°" caption={climate.caption} spoken={climate.spoken} />
+          : <GaugeM label="Temperatura" value={temperature.value == null ? null : Math.round(temperature.value)} unit="°" caption={target(grow.target_temp_c, "°")} tone={tOut ? "out" : "plain"} />}
         <GaugeM label="Umidade" value={humidity.value == null ? null : Math.round(humidity.value)} unit="%" caption={target(grow.target_humidity_rh, "%")} tone={hOut && !tOut ? "out" : "plain"} />
         {grow.grow_type !== "outdoor" && <GaugeM label="VPD · kPa" value={vpd.value} decimals={1} caption={vpd.value == null ? "Sem leitura" : vpd.source === "sensor" ? "Sensor" : vpdMarker.text} />}
       </GaugeRow>
-      {temperature.value != null && <Tag>{tempMarker.text}</Tag>}
+      {climate?.noPlace && <NoPlaceLine onSetPlace={() => setPlaceMode("place")} />}
+      {temperature.value != null ? <Tag>{tempMarker.text}</Tag> : humidity.value != null && <Tag>Umidade: {readingMarker(humidity, null).text}</Tag>}
+      {mixNote && <p className="type-text text-text">{mixNote}</p>}
       <CardFooter>
         <LgButton kind="secondary" label="Histórico" href={routes.growHistory(grow.id)} />
         {!archived && <LgButton label="Registrar" href={routes.growReading(grow.id)} />}
@@ -273,7 +286,7 @@ export default function GrowPanelPage() {
       <div className="flex flex-col gap-3 lg:grid lg:grid-cols-2 lg:items-start lg:gap-6">
         <div className="flex flex-col gap-3 lg:gap-6">
           {attentionCard}
-          {withHub ? <SensorsBlock grow={grow} screen={sensorScreen!} /> : <>{envCard}{sensorScreen && <SensorsBlock grow={grow} screen={sensorScreen} />}</>}
+          {withHub ? <SensorsBlock grow={grow} screen={sensorScreen!} note={mixNote} /> : <>{envCard}{sensorScreen && <SensorsBlock grow={grow} screen={sensorScreen} />}</>}
           {plantsCard}
           {linksCard}
         </div>
@@ -285,6 +298,7 @@ export default function GrowPanelPage() {
         </div>
       </div>
 
+      <GrowPlaceFlow growId={grow.id} growName={grow.name} mode={placeMode} onClose={() => setPlaceMode(null)} />
       <GrowPicker open={picker} onClose={() => setPicker(false)} current={grow.id} title="Trocar ambiente" subtitle="A escolha também vale para o Início."
         onPick={next => { select(next); setPicker(false); router.push(routes.growPanel(next)!); }}
         grows={active.map(g => ({ id: g.id, name: g.name, line: growChoiceLine(g, environmentMeasurement(g.env, "temperature").value, environmentMeasurement(g.env, "humidity").value) }))} />

@@ -116,7 +116,7 @@ export function weatherIcon(w: Pick<Weather, 'is_day' | 'weather_code'>): 'day' 
 
 // ── Precisa de atenção ───────────────────────────────────────────────────────────────────────────────────────────
 
-export type AttentionItem = { key: string; title: string; tag: 'AMBIENTE' | 'REGA' | 'BOBBY'; meta: string; target: { kind: 'grow' | 'diary' | 'observation' | 'usage'; id: string } }
+export type AttentionItem = { key: string; title: string; tag: 'AMBIENTE' | 'REGA' | 'FASE' | 'BOBBY'; meta: string; target: { kind: 'grow' | 'diary' | 'observation' | 'usage' | 'phase'; id: string } }
 type Reading = { value: number | null; source?: string | null; observed_at?: string | null }
 type Alert = { alert_id: string; plant_id: string; plant_name: string; action?: string; message: string; tier: string; evidence?: unknown[] }
 
@@ -124,6 +124,9 @@ type Alert = { alert_id: string; plant_id: string; plant_name: string; action?: 
 export const STALE_MS = 6 * 3600_000
 /** Distance from the target that counts as outside it: 2 °C and 3 points (the spec's rules R6 and R1). */
 export const TEMP_MARGIN = 2, RH_MARGIN = 3
+const PHASE_QUESTION: Record<string, (name: string) => string> = {
+  germination: n => `${n} está germinando?`, seedling: n => `${n} já é muda?`, veg: n => `${n} entrou em vegetativo?`, flower: n => `${n} entrou em floração?`,
+}
 const TIER_ORDER: Record<string, number> = { critical: 0, anomaly: 1, attention: 2, warning: 2, info: 3 }
 
 /**
@@ -137,7 +140,9 @@ export function attentionItems(input: {
   alerts: Alert[]; lastWatering?: Record<string, string | null | undefined>; now?: Date
   /** Bobby near the end or out (UX item 16, M4), from usageAttention: after the environment, before the alerts. */
   usage?: { title: string; meta: string } | null
-}): { items: AttentionItem[]; total: number } {
+  /** Phases waiting for the person's answer (UX item 35, BA·A6). */
+  proposals?: { id: string; plant_id: string; plant_name: string; to_phase: string }[]
+}): { items: AttentionItem[]; total: number; all: AttentionItem[] } {
   const now = input.now ?? new Date()
   const fresh = (r: Reading) => r.value != null && !!r.observed_at && now.getTime() - new Date(r.observed_at).getTime() <= STALE_MS
   const out: AttentionItem[] = []
@@ -169,7 +174,15 @@ export function attentionItems(input: {
       out.push({ key: a.alert_id, tag: 'BOBBY', title: a.message, meta: n ? `Bobby · ${n} ${n === 1 ? 'registro' : 'registros'}` : `Bobby · ${a.plant_name}`, target: { kind: 'observation', id: a.plant_id } })
     }
   }
-  return { items: out.slice(0, 3), total: out.length }
+  // `all` feeds the plant cards (their next action) and the Bobby suggestions on Início v3 (UX item 20).
+  // A phase to confirm sits below the watering and is not cut by the limit of three, since it only shows here and on
+  // the plant page. It stays out of `all`: it is a question, not the plant's next action.
+  const phases: AttentionItem[] = (input.proposals ?? []).flatMap(p => PHASE_QUESTION[p.to_phase] ? [{ key: `phase-${p.id}`, tag: 'FASE' as const,
+    title: PHASE_QUESTION[p.to_phase](p.plant_name), meta: 'estimativa do Bobby · falta confirmar', target: { kind: 'phase' as const, id: p.plant_id } }] : [])
+  const top = out.slice(0, 3)
+  const water = top.map(i => i.tag).lastIndexOf('REGA'), bobby = top.findIndex(i => i.tag === 'BOBBY')
+  top.splice(water >= 0 ? water + 1 : bobby >= 0 ? bobby : top.length, 0, ...phases)
+  return { items: top, total: out.length + phases.length, all: out }
 }
 
 // ── Environment picker (H7) and place ────────────────────────────────────────────────────────────────────────────

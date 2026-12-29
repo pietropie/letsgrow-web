@@ -50,13 +50,13 @@ export function SectionLabel({ children }: { children: ReactNode }) {
 }
 
 /** Botão (2500:42): altura 48, raio 10, Share Tech 16 caixa alta; o principal leva "→" e o secundário "›". */
-export function LgButton({ label, href, onClick, kind = "primary", disabled = false, ariaLabel }: { label: string; href?: string | null; onClick?: () => void; kind?: "primary" | "secondary"; disabled?: boolean; ariaLabel?: string }) {
+export function LgButton({ label, href, onClick, kind = "primary", type = "button", disabled = false, ariaLabel }: { label: string; href?: string | null; onClick?: () => void; kind?: "primary" | "secondary"; type?: "button" | "submit"; disabled?: boolean; ariaLabel?: string }) {
   const cls = `type-button flex h-12 min-w-0 flex-1 items-center justify-center gap-1.5 rounded-[10px] px-1 sm:gap-2 sm:px-4 text-center ${kind === "primary"
     ? "bg-primary text-surface hover:bg-primary-dark"
     : "border border-stroke bg-surface text-display hover:bg-surface-high"} ${disabled ? "pointer-events-none opacity-50" : "cursor-pointer"}`;
   const body = <><span className="truncate">{label}</span><span aria-hidden>{kind === "primary" ? "→" : "›"}</span></>;
   if (href) return <Link href={href} aria-label={ariaLabel} className={cls}>{body}</Link>;
-  return <button type="button" onClick={onClick} disabled={disabled} aria-label={ariaLabel} className={cls}>{body}</button>;
+  return <button type={type} onClick={onClick} disabled={disabled} aria-label={ariaLabel} className={cls}>{body}</button>;
 }
 
 /** Rodapé do cartão (2500:54): sempre 2 botões de mesma largura, secundário à esquerda e principal à direita, presos ao fim. */
@@ -87,6 +87,14 @@ export function GaugeM({ label, value, unit = "", decimals = 0, caption, tone = 
   );
 }
 
+/** Ação em texto dentro do cartão ("DEFINIR LOCAL ›", "DESFAZER ›"): 16, verde; a área de toque passa de 44. */
+export function TextAction({ children, href, onClick, disabled = false, label }: { children: ReactNode; href?: string | null; onClick?: () => void; disabled?: boolean; label?: string }) {
+  const cls = `type-button relative inline-flex shrink-0 items-center gap-1 whitespace-nowrap text-primary hover:underline after:absolute after:-inset-x-2 after:-inset-y-3.5 after:content-[''] ${disabled ? "pointer-events-none opacity-50" : "cursor-pointer"}`;
+  const body = <>{children}<span aria-hidden>›</span></>;
+  return href ? <Link href={href} aria-label={label} className={cls}>{body}</Link>
+    : <button type="button" onClick={onClick} disabled={disabled} aria-label={label} className={cls}>{body}</button>;
+}
+
 /** Grade dos mostradores: 12 entre eles, todos na mesma linha de base. */
 export function GaugeRow({ children }: { children: ReactNode }) {
   return <div className="flex flex-wrap items-start gap-3">{children}</div>;
@@ -103,20 +111,23 @@ export function PageHeading({ children, right, wideRight = false }: { children: 
   );
 }
 
-/** Linhas de um cartão (Configurações, Ajuda): destaque 16 e texto 14, uma linha entre elas, "›" à direita. */
-export function RowList({ rows }: { rows: { title: string; body: string; href: string | null; active?: boolean }[] }) {
+/** Linhas de um cartão (Configurações, Ajuda): destaque 16 e texto 14, uma linha entre elas, "›" à direita. `onClick`: abre algo na própria tela. */
+export function RowList({ rows }: { rows: { title: string; body: string; href?: string | null; onClick?: () => void; active?: boolean }[] }) {
+  const cls = "-mx-1 flex min-h-16 items-center gap-3 rounded-md px-1 py-3 hover:bg-surface-high";
+  const inner = (r: { title: string; body: string }) => <>
+    <span className="flex flex-1 flex-col gap-1">
+      <span className="type-strong text-text-primary">{r.title}</span>
+      <span className="type-text text-text-secondary">{r.body}</span>
+    </span>
+    <span aria-hidden className="type-label text-display">›</span>
+  </>;
   return (
     <ul className="-mt-1 flex flex-col">
       {rows.map(r => (
         <li key={r.title} className="border-b border-stroke last:border-b-0">
-          <Link href={r.href ?? "#"} aria-current={r.active ? "page" : undefined}
-            className={`-mx-1 flex min-h-16 items-center gap-3 rounded-md px-1 py-3 hover:bg-surface-high ${r.active ? "bg-surface-bobby" : ""}`}>
-            <span className="flex flex-1 flex-col gap-1">
-              <span className="type-strong text-text-primary">{r.title}</span>
-              <span className="type-text text-text-secondary">{r.body}</span>
-            </span>
-            <span aria-hidden className="type-label text-display">›</span>
-          </Link>
+          {r.onClick
+            ? <button type="button" onClick={r.onClick} className={`${cls} w-[calc(100%+8px)] cursor-pointer text-left`}>{inner(r)}</button>
+            : <Link href={r.href ?? "#"} aria-current={r.active ? "page" : undefined} className={`${cls} ${r.active ? "bg-surface-bobby" : ""}`}>{inner(r)}</Link>}
         </li>
       ))}
     </ul>

@@ -8,7 +8,7 @@ import { PanelTag } from "@/components/grows/instruments";
 import { Button, Notice } from "@/components/ui";
 import { api } from "@/lib/api";
 import { blocksUntil, buildTimeline, dayHeading, dayRows, gapLabel, loadDiaryPeriod, stripSync, timelineBlock, type TimelineSection } from "@/shared/lib/diaryCalendar";
-import { dayKey, entryKinds, entryTitle, entryValues, matchesFilter, type DiaryEntry, type DiaryFilter } from "@/shared/lib/diaryEntries";
+import { dayKey, entryKinds, entryTitle, entryValues, matchesFilter, type DiaryEntry, type DiaryFilter, type EntryFacts } from "@/shared/lib/diaryEntries";
 import { atClock } from "@/shared/lib/lightSchedule";
 
 /**
@@ -41,7 +41,7 @@ function TypeIcon({ entry }: { entry: DiaryEntry }) {
 
 const sectionKey = (t: TimelineSection<DiaryEntry>) => t.kind === "future" ? "future-" + dayKey(t.day) : t.key;
 
-export function DiaryTimeline({ params, keep, filter, historyStart, historyLabel, focus, selected, onVisibleDay, grouping, hrefOfEntry, onAdd }: {
+export function DiaryTimeline({ params, keep, filter, historyStart, historyLabel, focus, selected, onVisibleDay, grouping, factsOf, hrefOfEntry, onAdd }: {
   params: { plant_id?: string; include_archived: boolean };
   keep?: (e: DiaryEntry) => boolean;
   filter: DiaryFilter;
@@ -51,6 +51,8 @@ export function DiaryTimeline({ params, keep, filter, historyStart, historyLabel
   selected: Date;
   onVisibleDay: (day: Date) => void;
   grouping?: TimelineGrouping;
+  /** Tipo da planta e do ambiente: em automática e ao ar livre, "Flip" vira "Início da floração". */
+  factsOf: (e: DiaryEntry) => EntryFacts;
   hrefOfEntry: (e: DiaryEntry) => string;
   onAdd?: (day: Date) => void;
 }) {
@@ -224,16 +226,16 @@ export function DiaryTimeline({ params, keep, filter, historyStart, historyLabel
                   </div>
                 );
               }
-              const e = r.entry, values = entryValues(e);
+              const e = r.entry, values = entryValues(e), title = entryTitle(e, factsOf(e));
               const d = new Date(e.event_date);
-              const label = [`${entryTitle(e).charAt(0)}${entryTitle(e).slice(1).toLowerCase()} ${atClock(d.getHours() * 60 + d.getMinutes())}`, grouping?.nameOf(e), ...values.map(v => v.label), e.notes].filter(Boolean).join(", ");
+              const label = [`${title.charAt(0)}${title.slice(1).toLowerCase()} ${atClock(d.getHours() * 60 + d.getMinutes())}`, grouping?.nameOf(e), ...values.map(v => v.label), e.notes].filter(Boolean).join(", ");
               return (
                 <div key={e.id}>
                   {r.divider === "inset" && <div className="ml-12 h-px bg-stroke" />}
                   <Link href={hrefOfEntry(e)} aria-label={label} className="flex items-start gap-3 py-2.5 hover:bg-surface-high">
                     <TypeIcon entry={e} />
                     <span className="flex flex-1 flex-col gap-1.5">
-                      <span className="flex items-center gap-2"><span className="font-label flex-1 text-base text-display">{entryTitle(e)}</span><span className="font-label text-sm text-display">{time(e.event_date)}</span></span>
+                      <span className="flex items-center gap-2"><span className="font-label flex-1 text-base text-display">{title}</span><span className="font-label text-sm text-display">{time(e.event_date)}</span></span>
                       {!!values.length && <span className="flex flex-wrap gap-1">{values.map(v => <span key={v.label} className="px-1.5 text-sm leading-[17px] text-display" style={{ background: v.color }}>{v.label}</span>)}</span>}
                       {!!e.notes && <span className="text-base leading-6 text-display">{e.notes}</span>}
                     </span>

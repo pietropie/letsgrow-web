@@ -169,6 +169,7 @@ function Bobby() {
     const ctrl = new AbortController();
     controller.current = ctrl;
     const mine = () => task.session === session.current;
+    let answered = false;
     setPending({ kind: "thinking" });
     try {
       let result: ChatResult;
@@ -187,6 +188,7 @@ function Bobby() {
           onDelta: (_, text) => { if (mine()) setPending(p => ({ kind: "streaming", text, status: p && (p.kind === "thinking" || p.kind === "streaming") ? p.status : undefined })); },
         }, ctrl.signal)).result;
       }
+      answered = true;
       if (!mine()) return;
       if (result.conversation_id) setConversationId(result.conversation_id);
       setMessages(prev => {
@@ -217,7 +219,12 @@ function Bobby() {
       if (mine()) setStoppable(false);
       void client.invalidateQueries({ queryKey: ["ai", "conversations"] });
       void client.invalidateQueries({ queryKey: ["plan-status"] });
-      if (quoteId || balance?.enabled) { void client.invalidateQueries({ queryKey: ["credits"] }); void client.invalidateQueries({ queryKey: ["usage"] }); }
+      if (quoteId || balance?.enabled) {
+        const refresh = () => { void client.invalidateQueries({ queryKey: ["credits"] }); void client.invalidateQueries({ queryKey: ["usage"] }); };
+        refresh();
+        // Sem a resposta completa, o servidor acerta a cobrança depois que a conexão cai: lê o saldo de novo em seguida.
+        if (!answered) setTimeout(refresh, 4000);
+      }
     }
   }
   /** O servidor pediu custo confirmado: busca a cotação e mostra (B10) antes de cobrar qualquer coisa. */
@@ -453,7 +460,7 @@ function Bobby() {
     }
     return p.reason
       ? <InlineCard tone="error" title="Bobby não pôde responder" body={`${p.reason}\n${p.task.regenerate ? "A resposta anterior foi mantida." : "Sua pergunta foi preservada."}`} primary={{ label: p.task.regenerate ? "Manter a resposta" : "Voltar à pergunta", onClick: () => giveBack(p.task) }} />
-      : <InlineCard tone="error" title="A resposta não chegou" body="Sua pergunta foi preservada. Nenhum crédito ou consulta foi usado." primary={{ label: "Tentar de novo", onClick: () => void run(p.task) }} />;
+      : <InlineCard tone="error" title="A resposta não chegou" body="Sua pergunta foi preservada. Se a resposta já tinha começado, parte dos créditos pode ter sido usada." primary={{ label: "Tentar de novo", onClick: () => void run(p.task) }} />;
   }
 
   const list = (

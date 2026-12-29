@@ -71,7 +71,7 @@ test('attention: out of range, watering and Bobby alerts, at most 3 with the tot
   assert.ok(!r.items.some(i => i.key === 'a3'))
   // An old reading does not raise an item.
   const old = h.attentionItems({ ...base, temperature: { value: 35, observed_at: at(1, 0) }, humidity: { value: null }, targetTemp: 24, alerts: [] })
-  assert.deepEqual(old, { items: [], total: 0 })
+  assert.deepEqual(old, { items: [], total: 0, all: [] })
 })
 
 test('environment picker and remembered choice', () => {
@@ -126,4 +126,18 @@ test('attention: the Bobby usage item comes after the environment and before the
     usage: { title: 'Bobby perto do limite', meta: '27 de 30 consultas · renova 1 nov' }, now })
   assert.deepEqual(r.items.map(i => i.key), ['range-temperature', 'usage', 'a1'])
   assert.deepEqual(r.items[1].target, { kind: 'usage', id: 'usage' })
+})
+
+test('attention: a phase to confirm goes below the watering, outside the limit of three and out of `all`', () => {
+  const none = { value: null }
+  const alert = (id, action, tier) => ({ alert_id: id, plant_id: 'p1', plant_name: 'Aurora', action, message: id, tier })
+  const base = { growId: 'g1', growName: 'Sala', now, temperature: none, humidity: { value: 60, source: 'manual', observed_at: at(12, 17) }, targetRh: 55 }
+  const proposals = [{ id: 'x', plant_id: 'p1', plant_name: 'Aurora', to_phase: 'flower' }]
+  const r = h.attentionItems({ ...base, alerts: [alert('w', 'watering', 'critical'), alert('b1', 'ph', 'anomaly'), alert('b2', 'ph', 'info')], proposals })
+  assert.deepEqual(r.items.map(i => i.tag), ['AMBIENTE', 'REGA', 'FASE', 'BOBBY'])
+  assert.equal(r.total, 5); assert.equal(r.all.length, 4)
+  assert.equal(r.items[2].title, 'Aurora entrou em floração?'); assert.deepEqual(r.items[2].target, { kind: 'phase', id: 'p1' })
+  assert.deepEqual(h.attentionItems({ ...base, alerts: [alert('b1', 'ph', 'anomaly')], proposals }).items.map(i => i.tag), ['AMBIENTE', 'FASE', 'BOBBY'])
+  // Bobby never proposes the harvest; an unknown phase from the server is not shown.
+  assert.equal(h.attentionItems({ ...base, alerts: [], proposals: [{ ...proposals[0], to_phase: 'harvest' }] }).total, 1)
 })

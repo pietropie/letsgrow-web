@@ -22,7 +22,7 @@ test('18+ is required; plant type and date are optional', () => {
 test('estimate: week from the start date and the harvest month, marked as an estimate by the screen', () => {
   const today = new Date(2026, 11, 10)
   assert.deepEqual(o.estimate({ strainType: 'photo', startDate: '2026-11-08' }, today), { week: 5, harvestMonth: 'março' })
-  assert.deepEqual(o.estimate({ strainType: 'auto', startDate: '2026-12-10' }, today), { week: 1, harvestMonth: 'fevereiro' })
+  assert.deepEqual(o.estimate({ strainType: 'auto', startDate: '2026-12-10' }, today), { week: 1, harvestMonth: 'março' })
   assert.equal(o.estimate({ strainType: 'auto', startDate: '2027-01-01' }, today), null)
   assert.equal(o.estimate({ strainType: 'unknown', startDate: '2026-11-08' }, today), null)
 })

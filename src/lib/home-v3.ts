@@ -104,7 +104,7 @@ export function exhaustedNotice(usage: BandUsage): { title: string; body: string
 }
 
 export type Suggestion = { key: string; label: string; plantId?: string | null; growId?: string | null };
-type Item = { key: string; title: string; tag: "AMBIENTE" | "REGA" | "BOBBY"; target: { kind: string; id: string } };
+type Item = { key: string; title: string; tag: "AMBIENTE" | "REGA" | "FASE" | "BOBBY"; target: { kind: string; id: string } };
 type PlantFact = { id: string; name: string; phaseLabel: string | null; day: number | null; lastWatering?: string | null };
 
 const daysSince = (iso: string, now: Date) => {

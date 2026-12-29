@@ -122,7 +122,7 @@ function Diary() {
           <CalendarCard mode={mode} onMode={setMode} selected={selected} onSelect={tapDay} onShift={shift} kinds={kinds} weekCount={weekCount} filter={filter} onFilter={setFilter} />
         </div>
         <DiaryTimeline params={{ plant_id: plantId, include_archived: true }} filter={filter} historyStart={historyStart} historyLabel={historyLabel}
-          focus={focus} selected={selected} onVisibleDay={setSelected} hrefOfEntry={e => routes.diaryEntry(e.plant_id, e.id)}
+          focus={focus} selected={selected} onVisibleDay={setSelected} factsOf={() => ({ strainType: plant.strain_type, growType: grow?.grow_type })} hrefOfEntry={e => routes.diaryEntry(e.plant_id, e.id)}
           onAdd={plant.is_active ? day => setSheet({ day, first: noHistory }) : undefined} />
       </div>
       {panel}

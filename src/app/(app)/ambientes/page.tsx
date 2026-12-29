@@ -1,11 +1,14 @@
 "use client";
 
+import { useState } from "react";
 import { EnvCard } from "@/components/home/home-cards";
+import { GrowPlaceFlow, type PlaceMode } from "@/components/home/place-flow";
 import { CardFooter, CardTitle, GaugeM, LgButton, LgCard, PageHeading, Tag } from "@/components/lg";
 import { AddCard, LinkCard } from "@/components/panel";
 import { Button, Spinner } from "@/components/ui";
 import { usePlanConfigs } from "@/lib/account";
-import { useActivePlants, useBobAlerts, useGrows, useMinuteOfDay, usePlantSummaries } from "@/lib/hooks";
+import { useActivePlants, useBobAlerts, useGrows, useMinuteOfDay, usePlantSummaries, useWeather } from "@/lib/hooks";
+import { localClimate, wantsLocalClimate } from "@/lib/local-climate";
 import { growPanelProps, type GrowNextAction } from "@/lib/panel-props";
 import { normalizePlan } from "@/lib/plans";
 import { useRecommendation } from "@/lib/recommendation-client";
@@ -19,6 +22,19 @@ type GrowWithTargets = GrowSummary & {
   target_temp_c?: number | null; target_humidity_rh?: number | null; tent_width_cm?: number | null; tent_depth_cm?: number | null; tent_height_cm?: number | null;
   photoperiod_on_at?: string | null; active_phases?: Record<string, number> | null; next_action?: GrowNextAction;
 };
+
+/** Cada cartão pede o clima do próprio local, e só quando falta a leitura de temperatura (item 36). */
+function GrowCard(p: Omit<Parameters<typeof growPanelProps>[0], "grow" | "climate"> & { grow: GrowWithTargets }) {
+  const reading = environmentMeasurement(p.grow.env, "temperature").value;
+  const weather = useWeather(p.grow.id, wantsLocalClimate(p.grow, reading)).data;
+  const [placeMode, setPlaceMode] = useState<PlaceMode>(null);
+  return (
+    <>
+      <EnvCard {...growPanelProps({ ...p, climate: localClimate(p.grow, reading, weather) })} onSetPlace={() => setPlaceMode("place")} />
+      <GrowPlaceFlow growId={p.grow.id} growName={p.grow.name} mode={placeMode} onClose={() => setPlaceMode(null)} />
+    </>
+  );
+}
 
 /**
  * Seus ambientes v2 no painel (UX itens 22 e 23b; web W2p 2423:24132, celular G1p 2422:23488, estados E6–E8
@@ -101,7 +117,7 @@ export default function GrowsPage() {
               alerts: (alerts.data?.alerts ?? []).filter(a => ids.has(a.plant_id)),
               lastWatering: Object.fromEntries(growPlants.map(p => [p.id, summaries.data?.[p.id]?.last_watering_at])),
             }).items;
-            return <div key={g.id} className="grid min-w-0"><EnvCard {...growPanelProps({ grow: g, plantCount: g.active_plant_count, items, minute, showDays: true })} /></div>;
+            return <div key={g.id} className="grid min-w-0"><GrowCard {...{ grow: g, plantCount: g.active_plant_count, items, minute, showDays: true }} /></div>;
           })}
         {limitCard}
         {!atLimit && <AddCard href={routes.newGrow()} label="Adicionar ambiente" hint="Um espaço simples também pode ser um ambiente." />}

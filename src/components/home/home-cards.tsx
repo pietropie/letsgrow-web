@@ -5,9 +5,11 @@ import Link from "next/link";
 import { useState } from "react";
 import { SegMeter } from "@/components/panel";
 import type { EnvPanel, PlantPanel } from "@/components/home/panel-home";
-import { CardFooter, CardTitle, GaugeM, GaugeRow, LgButton, LgCard, SectionLabel, Tag, TitleAction, type TagTone } from "@/components/lg";
+import { CardFooter, CardTitle, GaugeM, GaugeRow, LgButton, LgCard, SectionLabel, Tag, TextAction, TitleAction, type TagTone } from "@/components/lg";
 import type { Suggestion } from "@/lib/home-v3";
-import type { AttentionItem } from "@/shared/lib/homeClimate";
+import type { AttentionLine } from "@/lib/bobby-updates";
+import { routes } from "@/lib/routes";
+import { OUTSIDE } from "@/shared/lib/envCard";
 
 /**
  * Início padronizado (UX item 30; web W30 2501:22, app A30 2501:240). Os cartões usam só as peças de components/lg.tsx:
@@ -20,7 +22,8 @@ const TONE: Record<string, TagTone> = { plain: "plain", light: "action", out: "o
 /**
  * SUA PLANTA (Início) e o cartão da lista de Plantas (W33): foto sem borda, tags, fase; a próxima ação em amarelo (a única
  * tag colorida) e o último registro. Na lista (`list`), o nome é o título e o slot é "CALENDÁRIO ›" da planta. Sem
- * nenhum registro ("Muda nova"), o rodapé é "FOTO ›" e "REGISTRAR →".
+ * nenhum registro ("Muda nova"), o botão secundário é "FOTO ›". O principal é "REGISTRAR →" no Início e "VER PLANTA →" na
+ * lista, que abre o painel da planta (registrar continua lá dentro).
  */
 export function PlantCard(p: Parameters<typeof PlantPanel>[0] & { list?: { calendarHref: string | null } }) {
   const name = p.href ? <Link href={p.href} className="hover:underline">{p.name}</Link> : p.name;
@@ -48,16 +51,26 @@ export function PlantCard(p: Parameters<typeof PlantPanel>[0] & { list?: { calen
       </div>
       <CardFooter>
         {p.noRecords && p.photoHref ? <LgButton kind="secondary" label="Foto" href={p.photoHref} /> : <LgButton kind="secondary" label="Bobby" href={p.askHref} />}
-        <LgButton label="Registrar" href={p.recordHref} />
+        {p.list ? <LgButton label="Ver planta" href={p.href} /> : <LgButton label="Registrar" href={p.recordHref} />}
       </CardFooter>
     </LgCard>
   );
 }
 
+/** Sem leitura e sem local (UX item 36, TF·W4/W5): a linha que abre o painel "Onde fica…?". */
+export function NoPlaceLine({ onSetPlace }: { onSetPlace: () => void }) {
+  return (
+    <div className="flex items-center justify-between gap-3">
+      <p className="type-text text-text">{OUTSIDE.noPlace}</p>
+      <TextAction onClick={onSetPlace}>{OUTSIDE.setPlace}</TextAction>
+    </div>
+  );
+}
+
 /** O AMBIENTE (nome do ambiente): 3 mostradores M, a barra da luz e as contagens. */
-export function EnvCard(p: Parameters<typeof EnvPanel>[0]) {
+export function EnvCard(p: Parameters<typeof EnvPanel>[0] & { noPlace?: boolean; onSetPlace?: () => void }) {
   const gauge = (r: typeof p.temperature) => (
-    <GaugeM label={r.label} value={r.value == null ? null : Math.round(r.value)} unit={r.unit} caption={r.marker.text} tone={TONE[r.marker.tone]} />
+    <GaugeM label={r.label} value={r.value == null ? null : Math.round(r.value)} unit={r.unit} caption={r.marker.text} tone={TONE[r.marker.tone]} spoken={r.spoken} />
   );
   return (
     <LgCard label={`Ambiente ${p.name}`}>
@@ -67,6 +80,7 @@ export function EnvCard(p: Parameters<typeof EnvPanel>[0]) {
         {gauge(p.humidity)}
         {p.vpd && <GaugeM label="VPD · kPa" value={p.vpd.value} decimals={1} caption={p.vpd.marker} />}
       </GaugeRow>
+      {p.noPlace && p.onSetPlace && <NoPlaceLine onSetPlace={p.onSetPlace} />}
       {p.light && (
         <div className="flex flex-col gap-1.5">
           <div role="img" aria-label={`Luz: ${p.light.onHours} horas acesa, ${p.light.offHours} apagada`} className="type-label flex h-[18px] overflow-hidden rounded-[2px] text-display">
@@ -142,6 +156,11 @@ export function ClimateCardStd(p: ClimateCardProps) {
         {w.rh != null && <GaugeM label="Umidade" value={w.rh} unit="%" caption={w.condition} />}
       </GaugeRow>
       {p.tip && <p className="type-text text-text">{p.tip}</p>}
+      {/* UX item 37 (AC·W1): a linha inteira abre os Termos em "Fontes de dados"; o nome do serviço não entra no cartão. */}
+      <Link href={routes.weatherSources()} className="relative flex items-center justify-between gap-3 hover:underline after:absolute after:-inset-x-1 after:-inset-y-3 after:content-['']">
+        <span className="type-text text-text-secondary">Informativo: pode variar no seu local.</span>
+        <span className="type-label flex shrink-0 items-center gap-1 text-primary">Detalhes<span aria-hidden>›</span></span>
+      </Link>
       <CardFooter>
         <LgButton kind="secondary" label="Trocar local" onClick={p.onChangePlace} />
         <LgButton label="Bobby" href={p.bobbyHref} />
@@ -151,7 +170,7 @@ export function ClimateCardStd(p: ClimateCardProps) {
 }
 
 /** PRECISA DE ATENÇÃO: a contagem numa tag neutra; cada linha com a tag do tipo, o destaque, o texto e "›". */
-export function AttentionCardStd({ items, total, hrefOf }: { items: AttentionItem[]; total: number; hrefOf: (i: AttentionItem) => string | null }) {
+export function AttentionCardStd<T extends AttentionLine>({ items, total, hrefOf }: { items: T[]; total: number; hrefOf: (i: T) => string | null }) {
   return (
     <LgCard label="Precisa de atenção">
       <CardTitle right={<Tag>{total} {total === 1 ? "item" : "itens"}</Tag>}>Precisa de atenção</CardTitle>

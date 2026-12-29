@@ -3,10 +3,12 @@
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import type { BobAlertsResponse } from "@/shared/types/bob";
-import type { DailyBriefResponse, EventResponse, GrowResponse, GrowSummary, PlanStatusResponse, PlantResponse, PlantSummary } from "@/shared/types/api";
+import type { BobbyChange, DailyBriefResponse, EventResponse, GrowResponse, GrowSummary, IdealRangesResponse, PlanStatusResponse, PlantResponse, PlantSummary } from "@/shared/types/api";
 import type { EnvironmentReading, EnvironmentReadingPage, GrowArchiveResult } from "@/shared/types/features";
 import { HISTORY_PAGE_SIZE, nextHistoryOffset } from "@/shared/lib/growHistory";
-import { api } from "./api";
+import type { Weather } from "@/shared/lib/homeClimate";
+import { ApiError, api } from "./api";
+import type { StrainItem } from "./strain-list";
 
 /** Mesmas chaves e rotas dos hooks do mobile (hooks/useGrows, useBobAlerts, useProfile, Início). */
 
@@ -23,6 +25,20 @@ export function useUpdateGrow(id: string) {
   return useMutation({
     mutationFn: (body: object) => api<GrowResponse>(`/grows/${id}`, { method: "PATCH", body }),
     onSuccess: () => Promise.all([client.invalidateQueries({ queryKey: ["grows"] }), client.invalidateQueries({ queryKey: ["weather", id] })]),
+  });
+}
+
+/**
+ * GET /weather?grow_id=: 409 = sem local (H2), 404 = de outra conta, 502/504 = o serviço não respondeu (H5). O Início e os
+ * cartões de ambiente dividem a mesma chave: uma consulta por ambiente.
+ */
+export function useWeather(growId: string | undefined, enabled = true) {
+  return useQuery({
+    queryKey: ["weather", growId], enabled: enabled && !!growId, staleTime: 10 * 60_000,
+    // Com a tela aberta, relê a cada 15 min (como no app): clima com mais de 1 h não aparece como temperatura de agora.
+    refetchInterval: 15 * 60_000,
+    queryFn: () => api<Weather>(`/weather?grow_id=${growId}`),
+    retry: (n, e) => n < 1 && !(e instanceof ApiError && e.response.status >= 400 && e.response.status < 500),
   });
 }
 
@@ -176,6 +192,16 @@ export function useEvents(plantId: string | null | undefined) {
   return useQuery({ queryKey: ["plants", plantId, "events"], queryFn: () => api<EventResponse[]>(`/plants/${plantId}/events`), enabled: !!plantId });
 }
 
+/** O que o Bobby mudou sozinho nas estimativas da planta, da mais nova para a mais antiga (UX item 35). */
+export function useBobbyChanges(plantId: string) {
+  return useQuery({ queryKey: ["plants", plantId, "bobby-changes"], queryFn: () => api<BobbyChange[]>(`/plants/${plantId}/bobby-changes`), retry: false });
+}
+
+/** As metas do ambiente e as fases que contam para elas (UX item 35). A rota existe desde os sensores; `phase_mix` é novo. */
+export function useIdealRanges(growId: string, enabled: boolean) {
+  return useQuery({ queryKey: ["grows", growId, "ideal-ranges"], queryFn: () => api<IdealRangesResponse>(`/grows/${growId}/ideal-ranges`), enabled, retry: false });
+}
+
 export type PlantPayload = {
   display_name?: string | null; strain_name?: string; strain_type?: "photo" | "auto" | "unknown"; genetics?: string | null; seed_type?: string;
   grow_id?: string; pot_label?: string | null; germination_date?: string | null; current_phase?: string;
@@ -207,4 +233,22 @@ export function useInvalidateDiary() {
     client.invalidateQueries({ queryKey: ["plants"] }),
     client.invalidateQueries({ queryKey: ["grows"] }),
   ]);
+}
+
+/**
+ * A lista do campo Variedade (item 34), inteira e de uma vez. As imagens são URLs temporárias que mudam a cada resposta:
+ * a lista vale 30 min (as URLs, 24 h) e não recarrega ao voltar para a aba, para as miniaturas não baixarem de novo.
+ */
+export function useStrains(enabled: boolean) {
+  return useQuery({ queryKey: ["strains", "list"], queryFn: () => api<StrainItem[]>("/strains/search"), enabled, staleTime: 30 * 60_000, gcTime: 60 * 60_000, refetchOnWindowFocus: false, retry: 1 });
+}
+
+/** Apelidos não vêm na lista: a API procura depois de 300 ms sem digitar. Se falhar, fica só o filtro local. */
+export function useStrainNicknames(text: string) {
+  const q = text.trim();
+  const [settled, setSettled] = useState("");
+  useEffect(() => { const t = setTimeout(() => setSettled(q), 300); return () => clearTimeout(t); }, [q]);
+  const ask = q.length >= 2;
+  const query = useQuery({ queryKey: ["strains", "search", q], queryFn: () => api<StrainItem[]>(`/strains/search?q=${encodeURIComponent(q)}&limit=50`), enabled: ask && settled === q, staleTime: 30 * 60_000, refetchOnWindowFocus: false, retry: false });
+  return { data: ask ? query.data : undefined, waiting: ask && query.isPending };
 }

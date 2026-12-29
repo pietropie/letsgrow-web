@@ -9,7 +9,7 @@ import { useEvents, useGrows, useInvalidateDiary, usePlant } from "@/lib/hooks";
 import { routes } from "@/lib/routes";
 import { dayMonthTime, fullDateTime } from "@/shared/lib/dates";
 import { getErrorMessage } from "@/shared/lib/errors";
-import { eventTypeLabel } from "@/shared/lib/plantFacts";
+import { eventLabel } from "@/shared/lib/plantFacts";
 import { plantDisplayName } from "@/shared/lib/plantIdentity";
 
 const pad = (n: number) => String(n).padStart(2, "0");
@@ -39,7 +39,7 @@ export default function DiaryEntryPage() {
   useEffect(() => { if (event) { setWhen(whenText(event.event_date)); setNotes(event.notes ?? ""); } }, [event?.id]); // eslint-disable-line react-hooks/exhaustive-deps
   const name = plant.data ? plantDisplayName(plant.data) : "Planta";
   const grow = grows.data?.find(g => g.id === plant.data?.grow_id);
-  const kind = (eventTypeLabel[event?.event_type ?? ""] ?? "registro").toLowerCase();
+  const kind = ((event && eventLabel(event, plant.data?.strain_type, grow?.grow_type)) ?? "registro").toLowerCase();
   // Depois de excluir, a lista recarregada já não tem o registro: o tipo fica guardado para a tela final.
   const [deletedKind, setDeletedKind] = useState("registro");
 

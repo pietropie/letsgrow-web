@@ -86,8 +86,9 @@ export function canContinue(step: StepKey, a: Answers): boolean {
 }
 
 const MONTHS = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
-/** Ciclo médio até a colheita, contado do início: automática ~11 semanas, fotoperiódica ~18. É uma ESTIMATIVA. */
-const CYCLE_DAYS: Record<"auto" | "photo", number> = { auto: 77, photo: 126 };
+/** Ciclo médio até a colheita, contado do início: automática 90 dias, fotoperiódica 126. É uma ESTIMATIVA; os mesmos números do
+ * backend (services/plant_cycle.py), para a ficha da planta não contradizer o onboarding. */
+const CYCLE_DAYS: Record<"auto" | "photo", number> = { auto: 90, photo: 126 };
 
 /** OB·W 08: "Semana 5 · colheita prevista: março". Só com tipo e data; null caso contrário ou com data no futuro. */
 export function estimate(a: Answers, today: Date): { week: number; harvestMonth: string } | null {

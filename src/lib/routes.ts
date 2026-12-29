@@ -23,6 +23,12 @@ export const routes = {
   archivedPlants: () => "/plantas/arquivadas",
   newPlant: (growId?: string): string | null => `/plantas/nova${growId ? `?ambiente=${growId}` : ""}`,
   plant: (plantId: string): string | null => `/plantas/${plantId}`,
+  /** A ficha já com "Arquivar planta?" aberto (cartão de limite do plano). */
+  plantArchive: (plantId: string) => `/plantas/${plantId}?arquivar=1`,
+  /** O histórico de estimativas que o Bobby mudou (UX item 35). */
+  plantChanges: (plantId: string) => `/plantas/${plantId}/mudancas`,
+  /** A ficha já no cartão "Confirmar fase" (linha FASE do Início). */
+  plantPhaseRequest: (plantId: string) => `/plantas/${plantId}#confirmar-fase`,
   plantInfo: (plantId: string) => `/plantas/${plantId}/informacoes`,
   plantPhotos: (plantId: string) => `/plantas/${plantId}/fotos`,
   plantDiary: (plantId: string, opts?: { novo?: boolean }): string | null => `/plantas/${plantId}/diario${opts?.novo ? "?novo=1" : ""}`,
@@ -59,6 +65,8 @@ export const routes = {
   shop: () => "/equipamentos",
   shopCategory: (key: string) => `/equipamentos?categoria=${encodeURIComponent(key)}`,
   install: () => "/instalar",
+  /** Termos já no bloco "Fontes de dados" (aviso do clima, UX item 37). */
+  weatherSources: () => "/termos#fontes-de-dados",
 };
 
 function query(params: Record<string, string | null | undefined>) {

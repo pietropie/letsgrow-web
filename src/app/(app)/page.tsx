@@ -1,6 +1,6 @@
 "use client";
 
-import { useQueries, useQuery } from "@tanstack/react-query";
+import { useQueries } from "@tanstack/react-query";
 import { useState, useSyncExternalStore } from "react";
 import { HomeGreeting, SkeletonCard } from "@/components/home/blocks";
 import { AttentionCardStd, BobbyCardStd, ClimateCardStd, EnvCard, PlantCard } from "@/components/home/home-cards";
@@ -18,14 +18,16 @@ import { useBillingCatalog, useCreditPackages, usePlanConfigs } from "@/lib/acco
 import { conversationsLine, exhaustedNotice, homeSuggestions, planBandView, type BriefSuggestion, type SummaryV3 } from "@/lib/home-v3";
 import { planTagView } from "@/lib/plan-tag";
 import { normalizePlan } from "@/lib/plans";
+import { withPhaseLines, type BobbyUpdates } from "@/lib/bobby-updates";
+import { localClimate } from "@/lib/local-climate";
 import { growPanelProps, plantPanelProps } from "@/lib/panel-props";
 import { useRecommendation } from "@/lib/recommendation-client";
 import { ApiError, api } from "@/lib/api";
-import { useActivePlants, useBobAlerts, useDailyBrief, useGrow, useGrows, useMinuteOfDay, usePlantSummaries, useRememberedGrow } from "@/lib/hooks";
+import { useActivePlants, useBobAlerts, useDailyBrief, useGrow, useGrows, useMinuteOfDay, usePlantSummaries, useRememberedGrow, useWeather } from "@/lib/hooks";
 import { routes } from "@/lib/routes";
 import { useMe } from "@/lib/session-client";
 import { phases } from "@/shared/constants/theme";
-import { attentionItems, greetingDate, growChoiceLine, outdoorLine, pickGrow, stamp, weatherCard, whole, type AttentionItem, type Weather } from "@/shared/lib/homeClimate";
+import { attentionItems, greetingDate, growChoiceLine, outdoorLine, pickGrow, stamp, weatherCard, whole, type AttentionItem } from "@/shared/lib/homeClimate";
 import { environmentMeasurement } from "@/shared/lib/measurements";
 import { phaseDay } from "@/shared/lib/phaseDay";
 import { plantDisplayName } from "@/shared/lib/plantIdentity";
@@ -81,13 +83,8 @@ export default function HomePage() {
     })),
   });
 
-  // GET /weather?grow_id=: 409 = sem local (H2), 404 = de outra conta, 502/504 = o serviço não respondeu (H5).
   // Uma leitura nova de dentro pede de novo ao servidor (a previsão fica em cache lá).
-  const weather = useQuery({
-    queryKey: ["weather", grow?.id], enabled: !!grow, staleTime: 10 * 60_000,
-    queryFn: () => api<Weather>(`/weather?grow_id=${grow!.id}`),
-    retry: (n, e) => n < 1 && !(e instanceof ApiError && e.response.status >= 400 && e.response.status < 500),
-  });
+  const weather = useWeather(grow?.id);
 
   const name = me.data?.full_name?.trim().split(/\s+/)[0] ?? null;
 
@@ -160,6 +157,9 @@ export default function HomePage() {
       : item.target.kind === "usage" ? routes.credits() : routes.bobbyObservation(item.target.id);
 
 
+  // Item 35: o pedido de fase é uma linha só no cartão; quem responde é a ficha.
+  const attentionCard = withPhaseLines(attention.items, attention.total, growPlants.map(p => ({ id: p.id, name: plantDisplayName(p), proposal: (summaryOf(p.id) as BobbyUpdates | undefined)?.phase_proposal })));
+
   const facts = growPlants.map(p => ({ id: p.id, name: plantDisplayName(p), phaseLabel: phases[p.current_phase]?.label ?? null, day: summaryOf(p.id)?.phase_day ?? phaseDay(p) ?? null, lastWatering: lastWatering[p.id] }));
   // Sugestões: `suggestions[]` do daily-brief (regras do backend, não gastam conversa; lista vazia esconde o bloco).
   // Enquanto o backend não manda o campo, o cliente monta com os itens de atenção e a fase.
@@ -174,7 +174,8 @@ export default function HomePage() {
   const meter = q && q.total != null && usage?.mode !== "unlimited" ? { used: q.used, total: q.total, text: left?.text ?? "" } : null;
 
   // Item 30 (W30): os cartões usam as peças de components/lg.tsx.
-  const envPanel = <EnvCard {...growPanelProps({ grow: { ...grow, ...(detail ?? {}) }, plantCount: growPlants.length, items: attention.items, minute })} />;
+  const envPanel = <EnvCard {...growPanelProps({ grow: { ...grow, ...(detail ?? {}) }, plantCount: growPlants.length, items: attention.items, minute,
+    climate: localClimate({ ...grow, ...(detail ?? {}) }, temperature.value, w) })} onSetPlace={() => setPlaceMode("place")} />;
   const climate = (
     <ClimateCardStd
       state={state} growName={grow.name} outdoor={outdoor}
@@ -210,12 +211,12 @@ export default function HomePage() {
         )}
         <div className="grid min-w-0">{envPanel}</div>
         <div className="grid min-w-0">{climate}</div>
-        {attention.total > 0 && <div className="grid min-w-0 @min-[1120px]:col-span-2"><AttentionCardStd items={attention.items} total={attention.total} hrefOf={attentionHref} /></div>}
+        {attentionCard.total > 0 && <div className="grid min-w-0 @min-[1120px]:col-span-2"><AttentionCardStd items={attentionCard.items} total={attentionCard.total} hrefOf={i => "plantId" in i ? routes.plantPhaseRequest(i.plantId) : attentionHref(i)} /></div>}
         {creditView && balance ? (
           <div className="grid min-w-0">
             <BobbyCreditsCard available={balance.available} {...creditView} askHref={routes.bobby()!} packs={!!catalog.data?.web_enabled && !!packages.data?.length} />
           </div>
-        ) : <div className={`grid min-w-0 @min-[740px]:col-span-2 ${attention.total > 0 ? "@min-[1120px]:col-span-1" : "@min-[1120px]:col-span-3"}`}>
+        ) : <div className={`grid min-w-0 @min-[740px]:col-span-2 ${attentionCard.total > 0 ? "@min-[1120px]:col-span-1" : "@min-[1120px]:col-span-3"}`}>
           <BobbyCardStd title={b?.title || "Pergunte sobre o seu cultivo"} body={b?.body} suggestions={suggestions}
             exhausted={out ? { text: `${out.title}. ${out.body}`, plansHref: rec?.plan_key ? routes.plans() : null } : null}
             inputHref={routes.bobby()!} meter={meter} />

@@ -8,7 +8,7 @@ import { NewEventPanel } from "@/components/plants/new-event-panel";
 import { api } from "@/lib/api";
 import { routes } from "@/lib/routes";
 import { addCalendarMonths, calendarPlants, diaryPeriod, historyStartOf, loadDiaryPeriod, plantsByDay, weekDays } from "@/shared/lib/diaryCalendar";
-import { dayKey, type DiaryEntry, type DiaryFilter } from "@/shared/lib/diaryEntries";
+import { dayKey, type DiaryEntry, type DiaryFilter, type EntryFacts } from "@/shared/lib/diaryEntries";
 import { phaseTagLabel } from "@/shared/lib/phaseDay";
 import { plantCount } from "@/shared/lib/plantFacts";
 import { plantDisplayName, plantIllustration } from "@/shared/lib/plantIdentity";
@@ -55,6 +55,7 @@ export function PlantsCalendar({ plants, grows, growId }: { plants: PlantRespons
     imageOf: e => e.strain_image_url || `/figma/plant-${plantIllustration(e.plant_id)}.png`,
     hrefOf: plantId => routes.plantDiary(plantId),
   }), [byId, grows]);
+  const factsOf = (e: DiaryEntry): EntryFacts => { const p = byId.get(e.plant_id); return { strainType: p?.strain_type, growType: grows.find(g => g.id === p?.grow_id)?.grow_type }; };
   // Sem endpoint de limites: a lista para na germinação ou no cadastro mais antigo do escopo.
   const historyStart = historyStartOf(scope.flatMap(p => [p.germination_date, p.created_at]));
   const historyLabel = historyStart ? `PRIMEIRA PLANTA CADASTRADA EM ${historyStart.getDate()} ${MONTH_SHORT[historyStart.getMonth()]}` : "SEM PLANTAS NESTE FILTRO";
@@ -75,7 +76,7 @@ export function PlantsCalendar({ plants, grows, growId }: { plants: PlantRespons
           counts={strip.isSuccess ? counts : undefined} status={strip.isPending ? "CARREGANDO…" : strip.isError ? "SEM DADOS" : undefined} filter={filter} onFilter={setFilter} />
       </div>
       <DiaryTimeline params={{ include_archived: includeArchived }} keep={keep} filter={filter} historyStart={historyStart} historyLabel={historyLabel}
-        focus={focus} selected={selected} onVisibleDay={setSelected} grouping={grouping} hrefOfEntry={e => routes.diaryEntry(e.plant_id, e.id)}
+        focus={focus} selected={selected} onVisibleDay={setSelected} grouping={grouping} factsOf={factsOf} hrefOfEntry={e => routes.diaryEntry(e.plant_id, e.id)}
         onAdd={sheetPlants.length ? day => setSheet(day) : undefined} />
       {sheet && <NewEventPanel open onClose={() => setSheet(null)} plants={sheetPlants} defaultPlantIds={sheetPlants.length === 1 ? [sheetPlants[0].id] : []}
         eventDate={sheetDate(sheet)} growLabel={growId ? grows.find(g => g.id === growId)?.name : undefined} growId={growId ?? undefined} />}

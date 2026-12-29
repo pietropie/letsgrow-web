@@ -1,6 +1,6 @@
 // Copiado de letsgrow-mobile/lib/diaryEntries.ts por scripts/sync-shared.mjs. Não edite aqui.
 import type { EventResponse } from '../types/api'
-import { eventTypeLabel } from './plantFacts'
+import { eventLabel } from './plantFacts'
 
 export type DiaryEntry = EventResponse & { photo_urls?: string[]; plant_name?: string | null; plant_nickname?: string | null; strain_name?: string | null; strain_image_url?: string | null }
 export type MarkerKind = 'rega' | 'nota' | 'nutricao' | 'foto' | 'outro'
@@ -39,7 +39,9 @@ export function entryValues(e: DiaryEntry): { label: string; color: string }[] {
   return values
 }
 
-export function entryTitle(e: DiaryEntry) { return (eventTypeLabel[e.event_type] ?? 'Registro').toUpperCase() }
+/** What a `flip` record is called depends on the plant and the environment (UX item 35). */
+export type EntryFacts = { strainType?: string | null; growType?: string | null }
+export function entryTitle(e: DiaryEntry, facts?: EntryFacts) { return (eventLabel(e, facts?.strainType, facts?.growType) ?? 'Registro').toUpperCase() }
 
 // Kept here for the screens that already import it; it lives in diaryCalendar with the other calendar helpers.
 export { dayKey } from './diaryCalendar'

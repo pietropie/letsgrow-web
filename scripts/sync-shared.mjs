@@ -4,6 +4,7 @@
  *
  *   node scripts/sync-shared.mjs            copia e lista o que mudou
  *   node scripts/sync-shared.mjs --check    só confere: sai com 1 se alguma cópia divergiu
+ *   node scripts/sync-shared.mjs envCard    só os arquivos com esse nome (lib, types e testes)
  *
  * A fonte é ../letsgrow-mobile (pasta irmã) ou MOBILE_DIR. Nunca edite os arquivos de
  * src/shared/ à mão: mude no mobile e rode o script. Decisão em analise-2026-10-16/WEBAPP.md §2.6.
@@ -15,18 +16,19 @@ import { fileURLToPath } from 'node:url'
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const mobile = resolve(process.env.MOBILE_DIR ?? join(root, '..', 'letsgrow-mobile'))
 const check = process.argv.includes('--check')
+const only = process.argv.slice(2).filter(a => !a.startsWith('--'))
 
 /** Só arquivos sem React Native nem Expo. */
 const LIB = [
-  'accountFeatures', 'bobbyChat', 'bobbyOverview', 'carousel', 'chatStream', 'dates', 'diaryCalendar', 'diaryEntries',
-  'equipmentForms', 'errors', 'exhaustDimmer', 'growEquipment', 'growHistory', 'homeClimate', 'hubProvisioning', 'lightDial',
+  'accountFeatures', 'bobbyChanges', 'bobbyChat', 'bobbyOverview', 'carousel', 'chatStream', 'dates', 'diaryCalendar', 'diaryEntries',
+  'envCard', 'equipmentForms', 'errors', 'exhaustDimmer', 'growEquipment', 'growHistory', 'homeClimate', 'hubProvisioning', 'lightDial',
   'lightSchedule', 'markdown', 'measurements', 'numericInput', 'phaseDay', 'plantFacts', 'plantIdentity',
 ]
 const TYPES = ['api', 'bob', 'features']
 /** Testes cujos requires estão todos entre os arquivos acima. */
 const TESTS = [
-  'accountFeatures', 'bobbyChat', 'bobbyOverview', 'carousel', 'chatStream', 'diaryCalendar', 'diaryTimeline',
-  'equipmentForms', 'errors', 'exhaustDimmer', 'growHistory', 'homeClimate', 'hubProvisioning', 'lightDial', 'lightSchedule',
+  'accountFeatures', 'bobbyChanges', 'bobbyChat', 'bobbyOverview', 'carousel', 'chatStream', 'dates', 'diaryCalendar', 'diaryTimeline',
+  'envCard', 'equipmentForms', 'errors', 'exhaustDimmer', 'growHistory', 'homeClimate', 'hubProvisioning', 'lightDial', 'lightSchedule',
   'measurements', 'numericInput', 'plantIdentity', 'plantsCalendar', 'screenFacts',
 ]
 
@@ -37,12 +39,21 @@ const webTheme = (text) => text
   .replace(/^import \{ TextStyle \} from 'react-native'\n/m, '')
   .replace(/ as TextStyle/g, '')
 
+/** lib/envCard.ts tira dois tipos de componentes do React Native; aqui eles são declarados no próprio arquivo. */
+const webEnvCard = (text) => text
+  .replace(/^import type \{ MarkerTone \} from '\.\.\/components\/ui\/Panel'\n/m, "type MarkerTone = 'yellow' | 'pink' | 'green' | 'grey'\n")
+  .replace(/^import type \{ EnvCardView \} from '\.\.\/components\/grows\/EnvCard'\n/m, '')
+  .replace('}): EnvCardView {', '}) {')
+
+/** types/api.ts tira o tipo dos anexos do chat de um arquivo do app; a web tem o dela. */
+const webApi = (text) => text.replace("import('../lib/chatAttachments')", "import('../../lib/chat-attachments')")
+
 const jobs = [
-  ...LIB.map(n => [`lib/${n}.ts`, `src/shared/lib/${n}.ts`]),
-  ...TYPES.map(n => [`types/${n}.ts`, `src/shared/types/${n}.ts`]),
+  ...LIB.map(n => [`lib/${n}.ts`, `src/shared/lib/${n}.ts`, n === 'envCard' ? webEnvCard : undefined]),
+  ...TYPES.map(n => [`types/${n}.ts`, `src/shared/types/${n}.ts`, n === 'api' ? webApi : undefined]),
   ['constants/theme.ts', 'src/shared/constants/theme.ts', webTheme],
   ...TESTS.map(n => [`tests/${n}.test.cjs`, `tests/${n}.test.cjs`, t => t.replaceAll("'../lib/", "'../src/shared/lib/")]),
-]
+].filter(([from]) => !only.length || only.some(n => from.endsWith(`/${n}.ts`) || from.endsWith(`/${n}.test.cjs`)))
 
 if (!existsSync(join(mobile, 'lib'))) {
   console.error(`Não achei o app mobile em ${mobile}. Defina MOBILE_DIR.`)

@@ -7,6 +7,7 @@ import { Lamp, Marker, PanelButton, PanelCard } from "@/components/panel";
 import { BackLink, Button, Notice, Spinner } from "@/components/ui";
 import { api } from "@/lib/api";
 import { usePlants } from "@/lib/hooks";
+import { localDay } from "@/lib/local-date";
 import { routes } from "@/lib/routes";
 import { shortDayMonth } from "@/shared/lib/dates";
 import { plantDisplayName } from "@/shared/lib/plantIdentity";
@@ -58,7 +59,7 @@ export default function ArchivedPlantsPage() {
                 <div className="flex items-center gap-2.5">
                   <Lamp state="none" />
                   <h2 className="font-label min-w-0 flex-1 truncate text-xl leading-6 text-text-primary">{plantDisplayName(p)}</h2>
-                  <Marker>{isHarvested(p) ? `Colhida · ${shortDayMonth(p.harvest_date) ?? ""}` : `Arquivada · ${shortDayMonth(p.updated_at) ?? ""}`}</Marker>
+                  <Marker>{isHarvested(p) ? `Colhida · ${shortDayMonth(localDay(p.harvest_date)) ?? ""}` : `Arquivada · ${shortDayMonth(p.updated_at) ?? ""}`}</Marker>
                 </div>
                 <div className="flex flex-wrap gap-1.5">{cycleLine(summaries.data?.[p.id]) && <Marker>{cycleLine(summaries.data?.[p.id])}</Marker>}<Marker>Não conta no limite</Marker></div>
                 <RestorePlant plant={p} onRestored={setRestored}><PanelButton kind="clear" label="Ver histórico" href={routes.plant(p.id)} /></RestorePlant>

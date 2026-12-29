@@ -163,7 +163,7 @@ function Plants() {
         {covers ? (typeof plantsTo === "number" ? ` O plano ${recLabel} permite ${plantsTo} plantas.` : plantsTo === null ? ` O plano ${recLabel} não tem limite de plantas.` : "") : activePlants.length > 1 ? " Para abrir espaço, abra uma planta e escolha Arquivar." : ""}
       </p>
       {covers ? <CardFooter><LgButton label="Ver o plano" href={routes.plans()} /></CardFooter>
-        : activePlants.length === 1 && <CardFooter><LgButton kind="secondary" label="Arquivar uma planta" href={routes.plant(activePlants[0].id)} /></CardFooter>}
+        : activePlants.length === 1 && <CardFooter><LgButton kind="secondary" label="Arquivar uma planta" href={routes.plantArchive(activePlants[0].id)} /></CardFooter>}
     </LgCard>
   );
 

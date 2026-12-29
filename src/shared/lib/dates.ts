@@ -1,21 +1,24 @@
 // Copiado de letsgrow-mobile/lib/dates.ts por scripts/sync-shared.mjs. Não edite aqui.
-function localDateFromIso(dateString: string): Date {
-  const [datePart] = dateString.split('T')
-  const [year, month, day] = datePart.split('-').map(Number)
-
-  if (!year || !month || !day) return new Date(dateString)
-
-  return new Date(year, month - 1, day)
+/**
+ * A date without time ("2026-12-28") is that local day: `new Date` would read it as UTC, the day before in Brazil.
+ * A date with time is the instant, shown and counted in local time (a record at 21h in Brazil is already the next day
+ * in UTC, but still belongs to today).
+ */
+function localDateFromIso(iso: string): Date {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso)
+  return m ? new Date(+m[1], +m[2] - 1, +m[3]) : new Date(iso)
 }
 
 function startOfLocalDay(date: Date): Date {
   return new Date(date.getFullYear(), date.getMonth(), date.getDate())
 }
 
-export function daysSinceDate(dateString: string): number {
+/** Local calendar days from the date to today; 0 for today and for future dates. */
+export function daysSinceDate(dateString: string, now = new Date()): number {
   const start = startOfLocalDay(localDateFromIso(dateString)).getTime()
-  const today = startOfLocalDay(new Date()).getTime()
-  return Math.max(0, Math.floor((today - start) / 86400000))
+  const today = startOfLocalDay(now).getTime()
+  // round: a day with a clock change has 23 or 25 hours.
+  return Math.max(0, Math.round((today - start) / 86400000))
 }
 
 export function daysAgoToLocalDate(daysString: string): string | null {
@@ -39,7 +42,7 @@ export function todayLocalDate(): string {
 const MONTHS = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez']
 function validDate(iso?: string | null): Date | null {
   if (!iso) return null
-  const date = new Date(iso)
+  const date = localDateFromIso(iso)
   return Number.isFinite(date.getTime()) ? date : null
 }
 const pad = (n: number) => String(n).padStart(2, '0')
@@ -48,6 +51,12 @@ const pad = (n: number) => String(n).padStart(2, '0')
 export function shortDayMonth(iso?: string | null): string | null {
   const date = validDate(iso)
   return date ? `${date.getDate()} ${MONTHS[date.getMonth()]}` : null
+}
+
+/** "28/12" — Null when the source date is missing or invalid. */
+export function dayMonthSlash(iso?: string | null): string | null {
+  const date = validDate(iso)
+  return date ? `${pad(date.getDate())}/${pad(date.getMonth() + 1)}` : null
 }
 
 /** "14 out · 18:20" — Figma date with time, local timezone. */

@@ -64,9 +64,9 @@ export function FormError({ message }: { message: string }) {
   return message ? <p role="alert" aria-live="polite" className="text-sm leading-5 text-error whitespace-pre-line">{message}</p> : null;
 }
 
-export function Notice({ title, body, meta, white = false, children }: { title: string; body?: string; meta?: string; white?: boolean; children?: ReactNode }) {
+export function Notice({ id, title, body, meta, white = false, children }: { /** Âncora, para um link abrir a página já neste bloco. */ id?: string; title: string; body?: string; meta?: string; white?: boolean; children?: ReactNode }) {
   return (
-    <div className={`flex flex-col gap-2 rounded-xl p-4 ${white ? "bg-white" : "bg-surface-bobby"}`}>
+    <div id={id} className={`flex scroll-mt-4 flex-col gap-2 rounded-xl p-4 ${white ? "bg-white" : "bg-surface-bobby"}`}>
       <p className="text-lg leading-6 font-semibold text-text">{title}</p>
       {!!body && <p className="text-base leading-6 text-text">{body}</p>}
       {children}

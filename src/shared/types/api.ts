@@ -80,6 +80,18 @@ export interface GrowSummary {
   lon?: number | null
   location_label?: string | null
   env?: GrowEnvSnapshot | null
+  // Ambientes v2 (UX item 22, note ambientes-plantas-v2-contrato.md). Optional: undefined means the backend before 1bc3004.
+  target_temp_c?: number | null
+  target_humidity_rh?: number | null
+  tent_width_cm?: number | null
+  tent_depth_cm?: number | null
+  tent_height_cm?: number | null
+  /** "06:00:00" */
+  photoperiod_on_at?: string | null
+  /** Active plants per phase, { flower: 2, veg: 1 }. */
+  active_phases?: Record<string, number> | null
+  attention_count?: number
+  next_action?: { action: string; tier: string; message: string; plant_id?: string | null; plant_name?: string | null } | null
 }
 
 export interface GrowResponse {
@@ -108,6 +120,8 @@ export interface GrowResponse {
   light_leak_controlled: boolean | null
   exhaust_type: 'inline_fan' | 'axial_fan' | 'pc_fans' | 'none' | null
   exhaust_cfm?: number | null
+  /** Electrical power of the exhaust, W, for the relay load warnings. */
+  exhaust_watts?: number | null
   /** Power set on the exhaust controller (0–100, steps of 5): a record, never a command. The server sets the date. */
   exhaust_power_pct?: number | null
   exhaust_power_updated_at?: string | null
@@ -116,7 +130,8 @@ export interface GrowResponse {
   intake_type: 'active_fan' | 'passive' | 'none' | null
   internal_circulation_fans: number | null
   negative_pressure: boolean | null
-  fans?: Array<{ location?: string; watts?: number; on?: boolean }> | null
+  /** `id` stable per fan (relay binding `fan:<id>`), `qty` identical fans on one plug (API-SENSORES-RELES.md §4). */
+  fans?: Array<{ id?: string; qty?: number; location?: string; watts?: number; on?: boolean }> | null
   air_conditioning: boolean | null
   dehumidifier: boolean | null
   humidifier: boolean | null
@@ -149,7 +164,48 @@ export interface GrowPlantBrief {
 
 export type GrowUpdate = Partial<Omit<GrowResponse, 'id' | 'user_id' | 'status' | 'start_date' | 'end_date' | 'created_at' | 'updated_at'>>
 
-export interface PlantResponse {
+/** Day of the cycle and estimates (UX item 35), calculated by the backend. Optional until its deploy. */
+export interface PlantCycleFields {
+  /** Day since germination, the first is day 1; null without a germination date. */
+  cycle_day?: number | null
+  /** ESTIMATED length of the cycle; null without a basis or once cycle_day is past it. */
+  cycle_total_days?: number | null
+  cycle_past_estimate?: boolean
+  /** The likely phase by age, only while current_phase is "unknown": never the registered phase. */
+  phase_estimate?: 'germination' | 'seedling' | 'veg' | 'flower' | null
+  /** Germination + estimated length - 1; null without an estimate or once it is past. */
+  harvest_estimate_date?: string | null
+  /** The phase Bobby asks to confirm; null when there is no open question, undefined on an older backend. */
+  phase_proposal?: PhaseProposal | null
+  /** The newest estimate change; null when there is none, undefined on an older backend. */
+  last_bobby_change?: BobbyChange | null
+}
+
+export interface PhaseProposal {
+  id: string; from_phase: string; to_phase: 'germination' | 'seedling' | 'veg' | 'flower'
+  title: string; reason: string
+  /** Dates without time, in Brasília. `min_date` is the germination, null when it is not registered. */
+  suggested_date: string; min_date: string | null
+  /** `question` (outdoors): the title is the question and the reason the line below. */
+  style: 'statement' | 'question'
+}
+/** An estimate Bobby changed by itself, or recalculated after the person edited the plant. */
+export interface BobbyChange {
+  id: string; plant_id?: string | null; grow_id?: string | null
+  field: 'cycle_total_days' | 'target_phase'
+  old_value: unknown; new_value: unknown; old_label: string; new_label: string
+  /** `person`: recalculated because the person edited a fact of the plant. */
+  origin: 'bobby' | 'person'
+  rule: string; reason: string; created_at: string; undone_at: string | null; can_undo: boolean
+}
+/** GET /grows/{id}/ideal-ranges. `phase_mix` is absent on an older backend. */
+export interface PhaseMixItem { phase: string; count: number; estimated: number; plants: { id: string; name: string }[] }
+export interface IdealRangesResponse {
+  grow_id: string; phase: string | null; phase_basis?: string; phase_mix?: PhaseMixItem[]
+  ranges: { metric: string; source: 'custom' | 'phase' | null }[]
+}
+
+export interface PlantResponse extends PlantCycleFields {
   id: string
   user_id: string
   display_name?: string | null
@@ -256,16 +312,30 @@ export interface PairDevicePayload {
   name: string
 }
 
+/** POST /iot/hubs/claim-codes: 8 chars, 15 min, single use (Hub BLE onboarding). */
+export interface HubClaimCodeResponse {
+  code: string
+  expires_at: string
+}
+
+/** POST /iot/devices/{hub_id}/pairing: the Hub's satellite pairing window was opened (pair_open). */
+export interface HubPairingResponse {
+  hub_id: string
+  ttl_s: number
+  expires_at: string
+}
+
 // ─── Strains (banco de dados de strains conhecidas) ──────────────────────────
 
 /** Resultado resumido de busca de strain (autocomplete). */
 export interface StrainSearchResult {
   id: string
   name: string
-  slug: string
-  aliases: string[] | null
+  slug: string | null
   strain_type: 'photo' | 'auto' | null
   genetics: 'indica' | 'sativa' | 'hybrid' | null
+  /** Signed URL, a new one in every response (see stableStrains), or null without a photo. */
+  image_url: string | null
 }
 
 /** Detalhe completo de uma strain — usado no card de informações da planta. */
@@ -293,7 +363,7 @@ export interface StrainResponse {
  * Resumo agregado de leituras recentes de uma planta — inclui dados
  * compartilhados entre plantas do mesmo grow_label (calculado no backend).
  */
-export interface PlantSummary {
+export interface PlantSummary extends PlantCycleFields {
   plant_id: string
   temperature?: EnvironmentMeasurement | null
   humidity?: EnvironmentMeasurement | null
@@ -308,6 +378,22 @@ export interface PlantSummary {
   strain_image_url: string | null
   /** Most recent event_date of the plant (UX item 9, U5); absent while the backend does not send it. */
   last_event_at?: string | null
+  // Início v3 (UX item 20, note inicio-v3-contrato.md). Optional until the backend deploy; undefined means the old backend.
+  latest_photo_url?: string | null
+  latest_photo_at?: string | null
+  latest_photo_event_id?: string | null
+  /** The latest photo, else the strain image, else null: the card image (user decision 6). */
+  cover_image_url?: string | null
+  /** Day of the current phase, day 1 first (Brasília), the same rule as lib/phaseDay.ts. */
+  phase_day?: number | null
+  /** The plant's most serious open item (critical > anomaly > attention); null when nothing is open. */
+  next_action?: { action: string; tier: string; message: string; evidence?: unknown[] } | null
+  last_event?: { id: string; event_type: string; label: string; event_date: string } | null
+  // Plantas v2 (UX item 22): archived and harvested lines. The cycle fields are null without a germination date.
+  event_count?: number
+  cycle_start?: string | null
+  cycle_end?: string | null
+  cycle_days?: number | null
 }
 
 // ─── Bob Alerts ─────────────────────────────────────────────────────────────
@@ -356,6 +442,10 @@ export interface ChatMessage {
   sources?: { kind: string; id: string; title: string; date: string | null; scope: string; plant_id?: string | null; grow_id?: string | null }[]
   /** User: photos sent by upload (bucket events). */
   photo_keys?: string[]
+  /** User: the state of each attachment (30-day retention, "Guardar no calendário"); absent before that backend. */
+  attachments?: import('../../lib/chat-attachments').ChatAttachment[]
+  /** User: keys of attachments that expired (they leave `photo_keys`). */
+  expired_photo_keys?: string[]
   /** Assistant: the person's current rating (GET /ai/conversations/{id}), or null when not rated. */
   feedback?: { rating: 'up' | 'down' | null; reason: string | null } | null
 }
@@ -371,4 +461,10 @@ export interface DailyBriefResponse {
   cta_prompt?: string
   generated_at?: string
   reason_tags?: string[]
+  /**
+   * Início v3 Bobby suggestions (UX item 20, decision 5): at most 3, from rules (no LLM, no conversation spent). [] when
+   * there is no context: the block of suggestions is hidden. Absent on the backend before the deploy.
+   */
+  suggestions?: { label: string; prompt?: string | null; plant_id?: string | null; grow_id?: string | null;
+    basis?: { kind: 'attention' | 'phase' | 'reading' | string; text: string; tier?: string | null; evidence?: unknown[] } | null }[]
 }

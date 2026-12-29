@@ -11,7 +11,7 @@ import type { GrowResponse } from "@/shared/types/api";
  * Bloco "Sensores" no painel do ambiente (Figma 28 · SN4a/W11p com Hub, SN4c sem Hub, SN4d Hub offline). Com Hub, ele
  * toma o lugar do cartão "Ambiente" de leituras manuais; tocar numa leitura abre o cartão dela na tela de sensores.
  */
-export function SensorsBlock({ grow, screen }: { grow: GrowResponse; screen: SensorScreen }) {
+export function SensorsBlock({ grow, screen, note }: { grow: GrowResponse; screen: SensorScreen; /** Plantas em fases diferentes (UX item 35). */ note?: string | null }) {
   const now = useNow();
   const sensorsHref = routes.growSensors(grow.id) ?? "#";
   const hub = screen.hub;
@@ -56,6 +56,7 @@ export function SensorsBlock({ grow, screen }: { grow: GrowResponse; screen: Sen
         <Tag>{hub.satellites} {hub.satellites === 1 ? "satélite" : "satélites"}</Tag>
         {screen.outOfRange > 0 && <Tag tone="out">{screen.outOfRange} fora da faixa</Tag>}
       </div>
+      {note && <p className="type-text text-text">{note}</p>}
       <CardFooter><LgButton kind="secondary" label="Registrar" href={routes.growReading(grow.id)} /><LgButton label="Ver sensores" href={sensorsHref} /></CardFooter>
     </LgCard>
   );
