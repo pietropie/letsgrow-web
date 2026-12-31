@@ -20,7 +20,7 @@ import { backendNextAction, nextMarker, readingMarker, type SummaryV3 } from "@/
 import { useBobAlerts, useEvents, useGrows, usePlant, usePlantSummaries } from "@/lib/hooks";
 import { harvestEstimate, type BobbyUpdates } from "@/lib/bobby-updates";
 import { ddmm } from "@/lib/local-date";
-import { DOTS, phaseCardView, type CycleFields } from "@/lib/plant-cycle";
+import { phaseCardView, type CycleFields } from "@/lib/plant-cycle";
 import { routes } from "@/lib/routes";
 import { strainKey } from "@/lib/strain-list";
 import { phases } from "@/shared/constants/theme";
@@ -209,7 +209,8 @@ export default function PlantPage() {
         <div className="flex flex-1 flex-col items-center gap-1 overflow-hidden rounded-lg border border-display">
           <div className="type-text flex flex-wrap justify-center gap-x-1 px-1 pt-1.5 text-center"><span>DIAS</span><span>{phaseView.days}</span></div>
           <span className="h-px self-stretch bg-stroke" />
-          <div className="flex flex-wrap justify-center gap-[3px] px-1 pb-1.5" aria-hidden>{Array.from({ length: DOTS }, (_, i) => <span key={i} className="h-[9px] w-[9px] rounded-full" style={{ background: i < phaseView.dots ? v("display") : v("stroke-soft") }} />)}</div>
+          {/* Uma por dia, em colunas fixas: a última linha começa à esquerda, alinhada com as de cima. */}
+          <div className="grid w-full grid-cols-[repeat(auto-fit,9px)] justify-center gap-[3px] px-1 pb-1.5" aria-hidden>{Array.from({ length: phaseView.totalDots }, (_, i) => <span key={i} className="h-[9px] w-[9px] rounded-full" style={{ background: i < phaseView.dots ? v("display") : v("stroke-soft") }} />)}</div>
         </div>
       </div>
       <div className="flex flex-wrap gap-1.5">

@@ -17,14 +17,23 @@ export type PhaseCardView = {
   time: number | null;
   /** Texto de DIAS. */
   days: string;
-  /** Bolinhas cheias, de 0 a DOTS. */
+  /** Uma bolinha por dia: quantas o cartão desenha e quantas estão cheias. */
+  totalDots: number;
   dots: number;
   /** Fase provável pela idade, só sem fase registrada. A tela sempre a marca como "Fase provável". */
   likelyPhase: string | null;
 };
 
-export const DOTS = 28;
-const dots = (day: number, total: number) => Math.min(DOTS, Math.max(1, Math.round((day / total) * DOTS)));
+/** Sem estimativa não há total: estas bolinhas, todas vazias. */
+export const EMPTY_DOTS = 28;
+/** Teto de `cycle_total_days` no backend: um valor absurdo não quebra a tela. */
+export const MAX_DOTS = 200;
+/** "4 de 90": 90 bolinhas, 4 cheias. */
+function dayDots(day: number, total: number | null) {
+  if (!total) return { totalDots: EMPTY_DOTS, dots: 0 };
+  const totalDots = Math.min(MAX_DOTS, total);
+  return { totalDots, dots: Math.min(totalDots, Math.max(0, day)) };
+}
 
 export function phaseCardView(input: { phase: string; phaseDays: number | null; flowerDays: number | null; cycle: CycleFields | null | undefined }): PhaseCardView {
   const { phaseDays, cycle } = input;
@@ -35,7 +44,7 @@ export function phaseCardView(input: { phase: string; phaseDays: number | null; 
     const total = input.phase === "flower" && phaseDays != null && input.flowerDays ? input.flowerDays : null;
     return {
       title: phaseDays == null ? null : total ? `Dia ${phaseDays} de ${total}` : `Dia ${phaseDays}`, time: phaseDays,
-      days: total ? `${phaseDays} de ${total}` : "sem estimativa", dots: total ? dots(phaseDays!, total) : 0, likelyPhase: null,
+      days: total ? `${phaseDays} de ${total}` : "sem estimativa", ...dayDots(phaseDays ?? 0, total), likelyPhase: null,
     };
   }
   const total = cycle?.cycle_total_days || null;
@@ -44,7 +53,8 @@ export function phaseCardView(input: { phase: string; phaseDays: number | null; 
     title: phaseDays == null ? null : `Dia ${phaseDays}`,
     time: phaseDays ?? (unknown ? day : null),
     days: past ? `${day} ${day === 1 ? "dia" : "dias"} · passou da estimativa` : total ? `${day} de ${total} · estimativa` : "sem estimativa",
-    dots: past ? DOTS : total ? dots(day, total) : 0,
+    // Passou da estimativa: todas cheias. O backend não manda mais o total, então são os dias vividos.
+    ...(past ? dayDots(total ?? day, total ?? day) : dayDots(day, total)),
     likelyPhase: unknown ? cycle?.phase_estimate ?? null : null,
   };
 }
